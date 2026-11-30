@@ -2804,9 +2804,17 @@ namespace SmartGridSuite.Api.Data
                     .HasMaxLength(100)
                     .IsRequired();
 
+                // A ticket may be published to more than one crew in the same
+                // version. TicketId is not a unique publication identity.
                 e.HasIndex(x => new { x.AssignmentDate, x.PublishedVersion, x.TicketId })
+                    .HasDatabaseName("ix_daily_published_date_version_ticket");
+
+                // Each assignment lifecycle can appear only once per snapshot.
+                // Distinct crew assignments for the same ticket have distinct
+                // SourceAssignmentId values and must both be retained.
+                e.HasIndex(x => new { x.AssignmentDate, x.PublishedVersion, x.SourceAssignmentId })
                     .IsUnique()
-                    .HasDatabaseName("ux_daily_published_date_version_ticket");
+                    .HasDatabaseName("ux_daily_published_date_version_source");
 
                 e.HasIndex(x => new { x.AssignmentDate, x.PublishedVersion })
                     .HasDatabaseName("ix_daily_published_date_version");
