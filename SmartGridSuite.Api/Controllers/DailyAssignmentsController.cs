@@ -1470,6 +1470,13 @@ namespace SmartGridSuite.Api.Controllers
                 : req.PublishedBy.Trim();
 
             var now = DateTime.Now;
+            var publishTimer = System.Diagnostics.Stopwatch.StartNew();
+            using var publishLogScope = _logger.BeginScope(
+                "Daily assignment publish TraceId={TraceId} WorkDate={WorkDate} TargetType={TargetType} TruckId={TruckId} TechnicianId={TechnicianId}",
+                HttpContext.TraceIdentifier, workDate, cleanTargetType, truckId, technicianId);
+            _logger.LogInformation(
+                "Daily assignment publish started. TraceId={TraceId} WorkDate={WorkDate} TargetType={TargetType} TruckId={TruckId} TechnicianId={TechnicianId}",
+                HttpContext.TraceIdentifier, workDate, cleanTargetType, truckId, technicianId);
 
             // A completed write-up must not prevent later assignment to a Lineman.
             // Only Closed tickets are excluded from new publication.
@@ -1731,6 +1738,9 @@ namespace SmartGridSuite.Api.Controllers
                     _db, affectedTicketIds, workDate, ct);
                 await _db.SaveChangesAsync(ct);
                 await publishTransaction.CommitAsync(ct);
+                _logger.LogInformation(
+                    "Daily assignment publish committed. TraceId={TraceId} Version={Version} TicketCount=0 ElapsedMs={ElapsedMs}",
+                    HttpContext.TraceIdentifier, nextPublishedVersion, publishTimer.ElapsedMilliseconds);
 
                 return Ok(new PublishDailyAssignmentTargetResponse
                 {
@@ -1768,7 +1778,13 @@ namespace SmartGridSuite.Api.Controllers
                 _db, affectedTicketIds, workDate, ct);
             await _db.SaveChangesAsync(ct);
             await publishTransaction.CommitAsync(ct);
+            _logger.LogInformation(
+                "Daily assignment publish committed. TraceId={TraceId} Version={Version} TicketCount={TicketCount} ElapsedMs={ElapsedMs}",
+                HttpContext.TraceIdentifier, nextPublishedVersion, publishedRows.Count, publishTimer.ElapsedMilliseconds);
 
+            // Once committed, delivery is best effort and should not be cancelled solely
+            // because the dispatcher lost the HTTP connection. Keep a bounded budget.
+            using var emailBudget = new CancellationTokenSource(TimeSpan.FromSeconds(10));
             var emailResult = await TrySendDailyAssignmentPublishedEmailAsync(
                 rosterDate,
                 publishedBy,
@@ -1786,7 +1802,11 @@ namespace SmartGridSuite.Api.Controllers
                 techniciansById,
                 truckEmailRecipientsByTruckId,
                 technicianEmailRecipientsById,
-                ct);
+                emailBudget.Token);
+
+            _logger.LogInformation(
+                "Daily assignment publish email finished. TraceId={TraceId} Version={Version} EmailStatus={EmailStatus} EmailLogId={EmailLogId} ElapsedMs={ElapsedMs}",
+                HttpContext.TraceIdentifier, nextPublishedVersion, emailResult.Status, emailResult.LogId, publishTimer.ElapsedMilliseconds);
 
             return Ok(new PublishDailyAssignmentTargetResponse
             {
