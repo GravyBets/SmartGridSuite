@@ -2084,7 +2084,10 @@ namespace SmartGridSuite.Client.Views.Dispatcher.Panes
                     : $"Saved and published {result.PublishedCount} ticket(s) for {target.PrimaryText} as version {result.PublishedVersion}.";
 
                 var emailFailed = string.Equals(result.EmailStatus, "Failed", StringComparison.OrdinalIgnoreCase) ||
-                    string.Equals(result.EmailStatus, "Unconfirmed", StringComparison.OrdinalIgnoreCase);
+                    string.Equals(result.EmailStatus, "Unconfirmed", StringComparison.OrdinalIgnoreCase) ||
+                    string.Equals(result.EmailStatus, "NeedsReview", StringComparison.OrdinalIgnoreCase);
+                if (string.Equals(result.EmailStatus, "Queued", StringComparison.OrdinalIgnoreCase))
+                    savedMessage += " Assignment email queued for delivery.";
                 var warning = emailFailed
                     ? "Assignment email delivery was not confirmed. Check the email log before resending."
                     : "";
