@@ -133,6 +133,14 @@ namespace SmartGridSuite.Api
 
             builder.Services.AddScoped<EmailService>();
 
+            // Explicit opt-in: local Development can share the production DB.
+            // Enable only on the designated worker for an isolated/test or production database.
+            var assignmentEmailQueue = new DailyAssignmentEmailQueueSettings(
+                builder.Configuration.GetValue<bool>("AssignmentEmailQueue:Enabled"));
+            builder.Services.AddSingleton(assignmentEmailQueue);
+            if (assignmentEmailQueue.Enabled)
+                builder.Services.AddHostedService<DailyAssignmentEmailOutboxWorker>();
+
             builder.Services.AddScoped<DailyAssignmentEmailSequenceService>();
 
             builder.Services.AddScoped<DailyAssignmentRolloverEmailService>();
