@@ -111,6 +111,7 @@ namespace SmartGridSuite.Client.Views.Dispatcher.Panes
             _api = api;
             _ticketsApi = new TicketsApi(_api);
 
+            TopBarView.SearchIndexProvider = _api.GetSiteSearchIndexAsync;
             TopBarView.LoadRequested += TopBarView_LoadRequested;
             TopBarView.AddTabRequested += TopBarView_AddTabRequested;
             TopBarView.SelectedTabChanged += TopBarView_SelectedTabChanged;
