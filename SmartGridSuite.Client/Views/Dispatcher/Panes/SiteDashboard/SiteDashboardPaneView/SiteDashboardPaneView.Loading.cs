@@ -13,7 +13,7 @@ namespace SmartGridSuite.Client.Views.Dispatcher.Panes
     {
         private async void TopBarView_LoadRequested(object? sender, EventArgs e)
         {
-            await LoadAsync(TopBarView.SearchText);
+            await LoadAsync(TopBarView.SearchText, selectedTowerId: TopBarView.SelectedTowerId);
         }
 
         private async Task<SiteDashboardResponseDto?>GetSiteOrTowerDashboardAsync(
@@ -343,7 +343,8 @@ namespace SmartGridSuite.Client.Views.Dispatcher.Panes
         private async Task LoadAsync(
             string rawSiteId,
             bool runAutoQuickTest = true,
-            bool useSiteLoadOverlay = true)
+            bool useSiteLoadOverlay = true,
+            int? selectedTowerId = null)
         {
             /*
              * Tower pings still belong to the shared WorkspaceView.
@@ -369,19 +370,13 @@ namespace SmartGridSuite.Client.Views.Dispatcher.Panes
 
             var existingSession =
                 _sessions.FirstOrDefault(x =>
-                    !string.IsNullOrWhiteSpace(x.HeaderText) &&
-                    !x.HeaderText.StartsWith(
-                        "Blank",
-                        StringComparison.OrdinalIgnoreCase) &&
-                    siteSearchCandidates.Any(candidate =>
-                        string.Equals(
-                            x.HeaderText,
-                            candidate,
-                            StringComparison.OrdinalIgnoreCase) ||
-                        string.Equals(
-                            x.SearchText,
-                            candidate,
-                            StringComparison.OrdinalIgnoreCase)));
+                    selectedTowerId.HasValue
+                        ? x.TowerTopNameId == selectedTowerId
+                        : !string.IsNullOrWhiteSpace(x.HeaderText) &&
+                          !x.HeaderText.StartsWith("Blank", StringComparison.OrdinalIgnoreCase) &&
+                          siteSearchCandidates.Any(candidate =>
+                              string.Equals(x.HeaderText, candidate, StringComparison.OrdinalIgnoreCase) ||
+                              string.Equals(x.SearchText, candidate, StringComparison.OrdinalIgnoreCase)));
 
             if (existingSession is not null)
             {
@@ -520,10 +515,9 @@ namespace SmartGridSuite.Client.Views.Dispatcher.Panes
                 UpdateSiteLoadOverlayMessage(
                     $"Loading dashboard data for {siteId}...");
 
-                var dashboard =
-                    await GetSiteOrTowerDashboardAsync(
-                        siteId,
-                        _loadCts.Token);
+                var dashboard = selectedTowerId.HasValue
+                    ? await _api.GetTowerDashboardAsync(selectedTowerId.Value, _loadCts.Token)
+                    : await GetSiteOrTowerDashboardAsync(siteId, _loadCts.Token);
 
                 var loadedSiteId =
                     GetObjectPropertyText(
