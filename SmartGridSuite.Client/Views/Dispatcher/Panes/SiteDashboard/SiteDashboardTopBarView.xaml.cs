@@ -27,12 +27,14 @@ namespace SmartGridSuite.Client.Views.Dispatcher.Panes.SiteDashboard
         {
             InitializeComponent();
             UpdateSearchWatermark();
+            Loaded += async (_, _) => await EnsureSearchIndexAsync();
+            Unloaded += (_, _) => CloseSearchSuggestions();
         }
 
         public string SearchText
         {
             get => SearchTextBox.Text;
-            set => SearchTextBox.Text = value ?? string.Empty;
+            set => SetSearchTextWithoutSuggestions(value ?? string.Empty);
         }
 
         public string AddressText
@@ -59,6 +61,8 @@ namespace SmartGridSuite.Client.Views.Dispatcher.Panes.SiteDashboard
 
         public void SetLoading(bool isLoading)
         {
+            if (isLoading)
+                CloseSearchSuggestions();
             SearchTextBox.IsEnabled = !isLoading;
             LoadButton.IsEnabled = !isLoading;
             AddTabButton.IsEnabled = !isLoading;
@@ -163,16 +167,24 @@ namespace SmartGridSuite.Client.Views.Dispatcher.Panes.SiteDashboard
 
         private void LoadButton_Click(object sender, RoutedEventArgs e)
         {
+            CloseSearchSuggestions();
             LoadRequested?.Invoke(this, EventArgs.Empty);
         }
 
         private void SearchTextBox_KeyDown(object sender, KeyEventArgs e)
         {
-            if (e.Key != Key.Enter)
+            if (HandleSuggestionKey(e))
+            {
+                e.Handled = true;
+                return;
+            }
+            if (e.Key != Key.Enter && e.Key != Key.Escape)
                 return;
 
             e.Handled = true;
-            LoadRequested?.Invoke(this, EventArgs.Empty);
+            CloseSearchSuggestions();
+            if (e.Key == Key.Enter)
+                LoadRequested?.Invoke(this, EventArgs.Empty);
         }
 
         private void AddTabButton_Click(object sender, RoutedEventArgs e)
@@ -402,6 +414,10 @@ namespace SmartGridSuite.Client.Views.Dispatcher.Panes.SiteDashboard
         private void SearchTextBox_TextChanged(object sender, TextChangedEventArgs e)
         {
             UpdateSearchWatermark();
+            if (_settingSearchText)
+                return;
+            SelectedTowerId = null;
+            _ = RefreshSearchSuggestionsAsync();
         }
 
         private void UpdateSearchWatermark()
