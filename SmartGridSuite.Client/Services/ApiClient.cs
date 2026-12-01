@@ -154,6 +154,45 @@ namespace SmartGridSuite.Client.Services
                 "api/site-dashboard/search-index", budget.Token) ?? new List<SiteSearchIndexItemDto>();
         }
 
+        public async Task<List<SupplementalEquipmentTypeDto>> GetSupplementalEquipmentTypesAsync(
+            bool activeOnly = true, CancellationToken ct = default)
+        {
+            var path = activeOnly ? "api/site-equipment/types" :
+                "api/admin/general-settings/supplemental-device-types?activeOnly=false";
+            return await GetAsync<List<SupplementalEquipmentTypeDto>>(path, ct) ??
+                new List<SupplementalEquipmentTypeDto>();
+        }
+
+        public Task<SupplementalEquipmentTypeDto?> CreateSupplementalEquipmentTypeAsync(
+            SaveSupplementalEquipmentTypeRequest request, CancellationToken ct = default)
+            => PostAsync<SaveSupplementalEquipmentTypeRequest, SupplementalEquipmentTypeDto>(
+                "api/admin/general-settings/supplemental-device-types", request, ct);
+
+        public Task<SupplementalEquipmentTypeDto?> UpdateSupplementalEquipmentTypeAsync(
+            long id, SaveSupplementalEquipmentTypeRequest request, CancellationToken ct = default)
+            => PutAsync<SaveSupplementalEquipmentTypeRequest, SupplementalEquipmentTypeDto>(
+                $"api/admin/general-settings/supplemental-device-types/{id}", request, ct);
+
+        public Task DeleteSupplementalEquipmentTypeAsync(long id, CancellationToken ct = default)
+            => DeleteAsync($"api/admin/general-settings/supplemental-device-types/{id}", ct);
+
+        public async Task<List<SupplementalSiteEquipmentDto>> GetSupplementalSiteEquipmentAsync(
+            string siteId, CancellationToken ct = default)
+            => await GetAsync<List<SupplementalSiteEquipmentDto>>(
+                $"api/site-equipment/{Uri.EscapeDataString(siteId)}", ct) ?? new List<SupplementalSiteEquipmentDto>();
+
+        public Task<SupplementalSiteEquipmentDto?> AddSupplementalSiteEquipmentAsync(
+            string siteId, AddSupplementalSiteEquipmentRequest request, CancellationToken ct = default)
+            => PostAsync<AddSupplementalSiteEquipmentRequest, SupplementalSiteEquipmentDto>(
+                $"api/site-equipment/{Uri.EscapeDataString(siteId)}", request, ct);
+
+        public async Task RemoveSupplementalSiteEquipmentAsync(
+            string siteId, long id, RemoveSupplementalSiteEquipmentRequest request, CancellationToken ct = default)
+        {
+            await PostAsync<RemoveSupplementalSiteEquipmentRequest, object>(
+                $"api/site-equipment/{Uri.EscapeDataString(siteId)}/{id}/remove", request, ct);
+        }
+
         // Loads one Site Dashboard through the centralized API connection handling.
         public async Task<SiteDashboardResponseDto?> GetSiteDashboardAsync(string siteId, CancellationToken cancellationToken = default)
         {
