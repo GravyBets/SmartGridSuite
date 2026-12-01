@@ -240,6 +240,9 @@ namespace SmartGridSuite.Contracts.Dispatcher.DailyAssignments
 
     public sealed class PublishDailyAssignmentTargetRequest
     {
+        // Optional for backward compatibility with deployed clients.
+        public Guid? ClientRequestId { get; set; }
+
         public DateTime WorkDate { get; set; }
 
         // "Truck" or "Technician"
