@@ -26,6 +26,7 @@ namespace SmartGridSuite.Contracts.SiteDashboard
 
     public sealed class AddSupplementalSiteEquipmentRequest
     {
+        public System.Guid ClientRequestId { get; set; }
         public long DeviceTypeId { get; set; }
         public string SerialNumber { get; set; } = "";
         public string UpdatedBy { get; set; } = "";
