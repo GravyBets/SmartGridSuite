@@ -241,12 +241,54 @@ namespace SmartGridSuite.Api.Services
                         _options.Password);
                 }
 
-                await client.SendMailAsync(mail);
+                if (string.Equals(emailType, "DailyAssignment", StringComparison.OrdinalIgnoreCase))
+                {
+                    // SmtpClient.Timeout only applies to synchronous Send. The async
+                    // overload needs a cancellation token to enforce a deadline.
+                    using var smtpBudget = CancellationTokenSource.CreateLinkedTokenSource(ct);
+                    smtpBudget.CancelAfter(TimeSpan.FromSeconds(7));
+                    try
+                    {
+                        await client.SendMailAsync(mail, smtpBudget.Token);
+                    }
+                    catch (OperationCanceledException) when (smtpBudget.IsCancellationRequested)
+                    {
+                        throw new TimeoutException(
+                            "Assignment email delivery could not be confirmed before the SMTP deadline. Check the email log before resending.");
+                    }
+                }
+                else
+                {
+                    await client.SendMailAsync(mail);
+                }
 
                 log.Status = "Sent";
                 log.ErrorMessage = null;
 
-                await _db.SaveChangesAsync(ct);
+                if (string.Equals(emailType, "DailyAssignment", StringComparison.OrdinalIgnoreCase))
+                {
+                    // SMTP accepted the message. Do not turn that into a delivery
+                    // failure if persisting the log fails or the email budget expires.
+                    try
+                    {
+                        using var logBudget = new CancellationTokenSource(TimeSpan.FromSeconds(2));
+                        await _db.SaveChangesAsync(logBudget.Token);
+                    }
+                    catch (Exception ex)
+                    {
+                        _logger.LogError(ex, "Assignment email accepted by SMTP, but its log could not be updated. EmailLogId={EmailLogId}", log.Id);
+                        return new EmailSendResult
+                        {
+                            LogId = log.Id,
+                            Status = "Sent",
+                            Message = "Email accepted by SMTP, but updating its email log failed. Do not resend automatically."
+                        };
+                    }
+                }
+                else
+                {
+                    await _db.SaveChangesAsync(ct);
+                }
 
                 return new EmailSendResult
                 {
@@ -265,7 +307,22 @@ namespace SmartGridSuite.Api.Services
                 log.Status = "Failed";
                 log.ErrorMessage = ex.Message;
 
-                await _db.SaveChangesAsync(ct);
+                if (string.Equals(emailType, "DailyAssignment", StringComparison.OrdinalIgnoreCase))
+                {
+                    try
+                    {
+                        using var logBudget = new CancellationTokenSource(TimeSpan.FromSeconds(2));
+                        await _db.SaveChangesAsync(logBudget.Token);
+                    }
+                    catch (Exception logException)
+                    {
+                        _logger.LogError(logException, "Could not persist assignment email failure. EmailLogId={EmailLogId}", log.Id);
+                    }
+                }
+                else
+                {
+                    await _db.SaveChangesAsync(ct);
+                }
 
                 return new EmailSendResult
                 {
