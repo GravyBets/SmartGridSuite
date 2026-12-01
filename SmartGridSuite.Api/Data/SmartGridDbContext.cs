@@ -156,9 +156,31 @@ namespace SmartGridSuite.Api.Data
         public DbSet<DailyTicketAssignmentPublishedEntity> DailyTicketAssignmentPublished => Set<DailyTicketAssignmentPublishedEntity>();
         
         public DbSet<DailyAssignmentPublishReceiptEntity> DailyAssignmentPublishReceipts => Set<DailyAssignmentPublishReceiptEntity>();
+        public DbSet<DailyAssignmentEmailOutboxEntity> DailyAssignmentEmailOutbox => Set<DailyAssignmentEmailOutboxEntity>();
 
         protected override void OnModelCreating(ModelBuilder modelBuilder)
         {
+            modelBuilder.Entity<DailyAssignmentEmailOutboxEntity>(e =>
+            {
+                e.ToTable("daily_assignment_email_outbox");
+                e.HasKey(x => x.Id);
+                e.Property(x => x.Id).HasColumnName("id").ValueGeneratedOnAdd();
+                e.Property(x => x.RequestId).HasColumnName("request_id").HasColumnType("varchar(36)").HasMaxLength(36);
+                e.Property(x => x.WorkDate).HasColumnName("work_date").HasColumnType("date");
+                e.Property(x => x.TargetDisplay).HasColumnName("target_display").HasMaxLength(255).IsRequired();
+                e.Property(x => x.TitleToken).HasColumnName("title_token").HasMaxLength(64).IsRequired();
+                e.Property(x => x.PayloadJson).HasColumnName("payload_json").HasColumnType("longtext").IsRequired();
+                e.Property(x => x.Status).HasColumnName("status").HasMaxLength(24).IsRequired();
+                e.Property(x => x.CreatedAtUtc).HasColumnName("created_at_utc").HasColumnType("datetime(6)");
+                e.Property(x => x.ClaimedAtUtc).HasColumnName("claimed_at_utc").HasColumnType("datetime(6)");
+                e.Property(x => x.CompletedAtUtc).HasColumnName("completed_at_utc").HasColumnType("datetime(6)");
+                e.Property(x => x.EmailLogId).HasColumnName("email_log_id");
+                e.Property(x => x.ResultMessage).HasColumnName("result_message").HasColumnType("text");
+                e.HasIndex(x => x.RequestId).IsUnique().HasDatabaseName("ux_assignment_email_outbox_request");
+                e.HasIndex(x => new { x.Status, x.Id }).HasDatabaseName("ix_assignment_email_outbox_status_id");
+                e.HasIndex(x => new { x.Status, x.ClaimedAtUtc }).HasDatabaseName("ix_assignment_email_outbox_status_claimed");
+            });
+
             modelBuilder.Entity<DailyAssignmentPublishReceiptEntity>(e =>
             {
                 e.ToTable("daily_assignment_publish_receipts");
