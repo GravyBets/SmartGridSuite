@@ -17,6 +17,7 @@ namespace SmartGridSuite.Client.Views.Administration.GeneralSettings
         {
             InitializeComponent();
             _api = api;
+            SupplementalDeviceTypesView.SetApi(api);
 
             ReloadEmailSettingsButton.Click += ReloadEmailSettingsButton_Click;
             SaveEmailSettingsButton.Click += SaveEmailSettingsButton_Click;
@@ -33,6 +34,7 @@ namespace SmartGridSuite.Client.Views.Administration.GeneralSettings
             await LoadIgsdPortalUrlAsync();
             await LoadRangeExtenderLinkUrlAsync();
             await LoadCommunicationDeviceTypesAsync();
+            await SupplementalDeviceTypesView.ReloadAsync();
         }
 
         private void SetBusy(bool isBusy)
