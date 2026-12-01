@@ -155,8 +155,20 @@ namespace SmartGridSuite.Api.Data
 
         public DbSet<DailyTicketAssignmentPublishedEntity> DailyTicketAssignmentPublished => Set<DailyTicketAssignmentPublishedEntity>();
         
+        public DbSet<DailyAssignmentPublishReceiptEntity> DailyAssignmentPublishReceipts => Set<DailyAssignmentPublishReceiptEntity>();
+
         protected override void OnModelCreating(ModelBuilder modelBuilder)
         {
+            modelBuilder.Entity<DailyAssignmentPublishReceiptEntity>(e =>
+            {
+                e.ToTable("daily_assignment_publish_receipts");
+                e.HasKey(x => x.RequestId);
+                e.Property(x => x.RequestId).HasColumnName("request_id").HasColumnType("char(36)");
+                e.Property(x => x.RequestIdentity).HasColumnName("request_identity").HasMaxLength(255).IsRequired();
+                e.Property(x => x.ResponseJson).HasColumnName("response_json").HasColumnType("longtext").IsRequired();
+                e.Property(x => x.CreatedAtUtc).HasColumnName("created_at_utc").HasColumnType("datetime(6)");
+                e.HasIndex(x => x.CreatedAtUtc).HasDatabaseName("ix_daily_assignment_publish_receipts_created");
+            });
             modelBuilder.Entity<ArcadeHighScoreEntity>(e =>
             {
                 e.ToTable("arcade_cash_high_scores");
