@@ -268,7 +268,52 @@
                              Padding="12,0,12,0"
                              VerticalContentAlignment="Center"                             
                              TextChanged="SearchTextBox_TextChanged"
-                             KeyDown="SearchTextBox_KeyDown" />
+                             PreviewKeyDown="SearchTextBox_KeyDown"
+                             GotKeyboardFocus="SearchTextBox_GotKeyboardFocus"
+                             LostKeyboardFocus="SearchTextBox_LostKeyboardFocus" />
+
+                    <Popup x:Name="SearchSuggestionsPopup"
+                           PlacementTarget="{Binding ElementName=SearchTextBox}"
+                           Placement="Bottom" StaysOpen="False"
+                           AllowsTransparency="True">
+                        <Border Background="{DynamicResource SurfaceBg}"
+                                BorderBrush="{DynamicResource SurfaceBorder}"
+                                BorderThickness="1" CornerRadius="8"
+                                Padding="4" Width="500">
+                            <ListBox x:Name="SearchSuggestionsList"
+                                     Background="Transparent" BorderThickness="0"
+                                     Foreground="{DynamicResource TextPrimary}"
+                                     MaxHeight="310" Focusable="False"
+                                     ScrollViewer.HorizontalScrollBarVisibility="Disabled"
+                                     ScrollViewer.VerticalScrollBarVisibility="Auto"
+                                     PreviewMouseLeftButtonDown="SearchSuggestionsList_PreviewMouseLeftButtonDown">
+                                <ListBox.ItemContainerStyle>
+                                    <Style TargetType="ListBoxItem">
+                                        <Setter Property="Focusable" Value="False"/>
+                                        <Setter Property="Padding" Value="8,6"/>
+                                        <Setter Property="HorizontalContentAlignment" Value="Stretch"/>
+                                        <Setter Property="Template">
+                                            <Setter.Value>
+                                                <ControlTemplate TargetType="ListBoxItem">
+                                                    <Border x:Name="RowBorder" Background="Transparent" Padding="{TemplateBinding Padding}" CornerRadius="4">
+                                                        <ContentPresenter/>
+                                                    </Border>
+                                                    <ControlTemplate.Triggers>
+                                                        <Trigger Property="IsMouseOver" Value="True">
+                                                            <Setter TargetName="RowBorder" Property="Background" Value="{DynamicResource TabBgHover}"/>
+                                                        </Trigger>
+                                                        <Trigger Property="IsSelected" Value="True">
+                                                            <Setter TargetName="RowBorder" Property="Background" Value="{DynamicResource TabBgSelected}"/>
+                                                        </Trigger>
+                                                    </ControlTemplate.Triggers>
+                                                </ControlTemplate>
+                                            </Setter.Value>
+                                        </Setter>
+                                    </Style>
+                                </ListBox.ItemContainerStyle>
+                            </ListBox>
+                        </Border>
+                    </Popup>
 
                     <TextBlock x:Name="SearchWatermarkTextBlock"
                                Margin="14,0,0,0"
