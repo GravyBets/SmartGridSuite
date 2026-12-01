@@ -346,10 +346,10 @@ namespace SmartGridSuite.Client.Views.Dispatcher.Panes
             }
         }
 
-        private async Task LoadBoardAsync()
+        private async Task<bool> LoadBoardAsync(bool showError = true)
         {
             if (_busyLoading)
-                return;
+                return false;
 
             try
             {
@@ -366,32 +366,31 @@ namespace SmartGridSuite.Client.Views.Dispatcher.Panes
                     await _api.GetAsync<DailyAssignmentsBoardDto>(
                         $"api/daily-assignments/board?date={date}");
 
-                Board = dto ?? new DailyAssignmentsBoardDto
-                {
-                    WorkDate = requestedDate
-                };
+                if (dto == null)
+                    throw new InvalidOperationException("The server returned no assignment board.");
+
+                Board = dto;
 
                 StatusText =
                     $"Loaded {TicketPoolCount} pool ticket(s), {AssignedTicketCount} assigned ticket(s), " +
                     $"{AssignmentTargets.Count} crew/tech target(s).";
+                return true;
             }
             catch (ApiClient.ApiException ex)
             {
                 StatusText = $"API error: {ex.Body ?? ex.Message}";
-                MessageBox.Show(
-                    ex.Body ?? ex.Message,
-                    "Daily Assignments Load Failed",
-                    MessageBoxButton.OK,
-                    MessageBoxImage.Error);
+                if (showError)
+                    MessageBox.Show(ex.Body ?? ex.Message, "Daily Assignments Load Failed",
+                        MessageBoxButton.OK, MessageBoxImage.Error);
+                return false;
             }
             catch (Exception ex)
             {
                 StatusText = "Load failed: " + ex.Message;
-                MessageBox.Show(
-                    ex.Message,
-                    "Daily Assignments Load Failed",
-                    MessageBoxButton.OK,
-                    MessageBoxImage.Error);
+                if (showError)
+                    MessageBox.Show(ex.Message, "Daily Assignments Load Failed",
+                        MessageBoxButton.OK, MessageBoxImage.Error);
+                return false;
             }
             finally
             {
@@ -2002,6 +2001,9 @@ namespace SmartGridSuite.Client.Views.Dispatcher.Panes
 
         private async void PublishSelectedTarget_Click(object sender, RoutedEventArgs e)
         {
+            if (_busyOverlayDepth > 0 || _busyLoading)
+                return;
+
             var target = SelectedTarget;
 
             if (target == null)
@@ -2049,37 +2051,49 @@ namespace SmartGridSuite.Client.Views.Dispatcher.Panes
                     "api/daily-assignments/publish-target",
                     req);
 
-                await LoadBoardAsync();
+                if (result == null)
+                    throw new InvalidOperationException("The server returned no publication confirmation.");
 
-                if (target.AssignedTicketCount == 0)
-                {
-                    StatusText = $"Saved and published an empty list for {target.PrimaryText}.";
-                }
-                else
-                {
-                    StatusText =
-                        result == null
-                            ? $"Saved and published list for {target.PrimaryText}."
-                            : $"Saved and published {result.PublishedCount} ticket(s) for {target.PrimaryText} as version {result.PublishedVersion}.";
-                }
+                var refreshed = await LoadBoardAsync(showError: false);
+                var savedMessage = result.PublishedCount == 0
+                    ? $"Saved and published an empty list for {target.PrimaryText}."
+                    : $"Saved and published {result.PublishedCount} ticket(s) for {target.PrimaryText} as version {result.PublishedVersion}.";
+
+                var emailFailed = string.Equals(result.EmailStatus, "Failed", StringComparison.OrdinalIgnoreCase);
+                var warning = emailFailed
+                    ? "Assignment email delivery was not confirmed. Check the email log before resending."
+                    : "";
+
+                if (!refreshed)
+                    warning += (warning.Length > 0 ? "\n\n" : "") +
+                        "The assignment board could not refresh. Refresh the board before making further changes.";
+
+                StatusText = savedMessage + (warning.Length > 0 ? " " + warning : "");
+
+                if (warning.Length > 0)
+                    MessageBox.Show(savedMessage + "\n\n" + warning,
+                        "Published — Attention Needed", MessageBoxButton.OK, MessageBoxImage.Warning);
             }
-            catch (ApiClient.ApiException ex)
+            catch (ApiClient.ApiException ex) when (ex.StatusCode >= 400 && ex.StatusCode < 500)
             {
-                StatusText = $"Save & Publish failed: {ex.Body ?? ex.Message}";
-                MessageBox.Show(
-                    ex.Body ?? ex.Message,
-                    "Save & Publish Failed",
-                    MessageBoxButton.OK,
-                    MessageBoxImage.Error);
+                StatusText = $"Save & Publish rejected: {ex.Body ?? ex.Message}";
+                MessageBox.Show(ex.Body ?? ex.Message, "Save & Publish Rejected",
+                    MessageBoxButton.OK, MessageBoxImage.Error);
             }
             catch (Exception ex)
             {
-                StatusText = "Save & Publish failed: " + ex.Message;
+                // A timeout, connection loss or server error may occur after the commit.
+                // Never automatically repeat this POST: it creates a new publication.
+                var refreshed = await LoadBoardAsync(showError: false);
+                var guidance = refreshed
+                    ? "The assignment board was refreshed. Verify the published route and email status before publishing again."
+                    : "The assignment board could not refresh. Reconnect and refresh it before publishing again.";
+
+                StatusText = "Publish outcome not confirmed. " + guidance;
                 MessageBox.Show(
-                    ex.Message,
-                    "Save & Publish Failed",
-                    MessageBoxButton.OK,
-                    MessageBoxImage.Error);
+                    "The server did not confirm publication. The assignments may already have been saved.\n\n" +
+                    guidance + "\n\n" + ex.Message,
+                    "Publish Outcome Unknown", MessageBoxButton.OK, MessageBoxImage.Warning);
             }
             finally
             {
