@@ -1,4 +1,5 @@
-﻿using Microsoft.AspNetCore.Mvc;
+using Microsoft.EntityFrameworkCore;
+using Microsoft.AspNetCore.Mvc;
 using SmartGridSuite.Api.Mappings;
 using SmartGridSuite.Api.Services.ParentSync;
 using SmartGridSuite.Api.Services.ParentSync.Models;
@@ -23,6 +24,64 @@ namespace SmartGridSuite.Api.Controllers
         {
             _parentSyncService = parentSyncService;
             _siteDashboardLookupService = siteDashboardLookupService;
+        }
+
+        // Autocomplete uses only the synchronized backup tables, never the Parent DB.
+        [HttpGet("search-index")]
+        public async Task<ActionResult<List<SiteSearchIndexItemDto>>> GetSearchIndex(
+            [FromServices] SmartGridSuite.Api.Data.SmartGridDbContext db,
+            CancellationToken ct)
+        {
+            var sites = await db.CacheSites.AsNoTracking()
+                .Where(x => x.IsActive)
+                .Select(x => new { x.SiteId, x.SiteTypeCode })
+                .ToListAsync(ct);
+
+            var addresses = await db.CacheSiteAddresses.AsNoTracking()
+                .Where(x => x.IsActive)
+                .Select(x => new { x.SiteId, x.CacheSiteAddressId, x.StreetAddress,
+                    x.StreetNumber, x.StreetName, x.StreetSuffix })
+                .ToListAsync(ct);
+
+            var addressBySite = addresses
+                .GroupBy(x => x.SiteId, StringComparer.OrdinalIgnoreCase)
+                .ToDictionary(g => g.Key, g =>
+                {
+                    var address = g.OrderByDescending(x => x.CacheSiteAddressId).First();
+                    return !string.IsNullOrWhiteSpace(address.StreetAddress)
+                        ? address.StreetAddress.Trim()
+                        : string.Join(" ", new[] { address.StreetNumber, address.StreetName, address.StreetSuffix }
+                            .Where(x => !string.IsNullOrWhiteSpace(x)));
+                }, StringComparer.OrdinalIgnoreCase);
+
+            var result = sites.Where(x => !string.IsNullOrWhiteSpace(x.SiteId))
+                .Select(x => new SiteSearchIndexItemDto
+                {
+                    SiteId = x.SiteId.Trim(),
+                    SiteType = x.SiteTypeCode ?? "",
+                    Address = addressBySite.GetValueOrDefault(x.SiteId) ?? ""
+                }).ToList();
+
+            var towers = await db.CacheTowers.AsNoTracking()
+                .Where(x => x.IsActive && x.TopNameId > 0)
+                .Select(x => new { x.TopNameId, x.TopName, x.TopDescription, x.FullAddress, x.StreetAddress })
+                .ToListAsync(ct);
+
+            result.AddRange(towers.Where(x => !string.IsNullOrWhiteSpace(x.TopName) ||
+                    !string.IsNullOrWhiteSpace(x.TopDescription))
+                .Select(x => new SiteSearchIndexItemDto
+                {
+                    SiteId = (string.IsNullOrWhiteSpace(x.TopName) ? x.TopDescription : x.TopName)!.Trim(),
+                    SiteType = "Tower",
+                    Address = x.FullAddress ?? x.StreetAddress ?? "",
+                    TowerId = x.TopNameId
+                }));
+
+            return Ok(result
+                .GroupBy(x => (x.SiteId.ToUpperInvariant(), x.TowerId))
+                .Select(g => g.First())
+                .OrderBy(x => x.SiteId, StringComparer.OrdinalIgnoreCase)
+                .ToList());
         }
 
         [HttpGet("site-count")]
