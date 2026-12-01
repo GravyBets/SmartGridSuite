@@ -1469,6 +1469,17 @@ namespace SmartGridSuite.Api.Controllers
                 ? "Dispatcher"
                 : req.PublishedBy.Trim();
 
+            // Old clients may omit the key; their existing behavior is preserved.
+            var requestId = req.ClientRequestId is Guid id && id != Guid.Empty
+                ? id.ToString("D") : null;
+            var requestIdentity = $"{workDate:yyyy-MM-dd}|{cleanTargetType}|{truckId}|{technicianId}";
+            if (requestId != null)
+            {
+                var replay = await ReadPublishReceiptAsync(requestId, requestIdentity, ct);
+                if (replay != null)
+                    return replay;
+            }
+
             var now = DateTime.Now;
             var publishTimer = System.Diagnostics.Stopwatch.StartNew();
             using var publishLogScope = _logger.BeginScope(
@@ -1682,6 +1693,35 @@ namespace SmartGridSuite.Api.Controllers
             await using var publishTransaction =
                 await _db.Database.BeginTransactionAsync(ct);
 
+            DailyAssignmentPublishReceiptEntity? receipt = null;
+            if (requestId != null)
+            {
+                receipt = new DailyAssignmentPublishReceiptEntity
+                {
+                    RequestId = requestId,
+                    RequestIdentity = requestIdentity,
+                    CreatedAtUtc = DateTime.UtcNow
+                };
+                _db.DailyAssignmentPublishReceipts.Add(receipt);
+                try
+                {
+                    // The primary key arbitrates concurrent retries across API processes.
+                    // Reserve the key before writing any assignment changes.
+                    await _db.SaveChangesAsync(ct);
+                }
+                catch (DbUpdateException ex) when
+                    (ex.InnerException is MySqlConnector.MySqlException { Number: 1062 })
+                {
+                    await publishTransaction.RollbackAsync(ct);
+                    await publishTransaction.DisposeAsync();
+                    _db.ChangeTracker.Clear();
+                    var replay = await ReadPublishReceiptAsync(requestId, requestIdentity, ct);
+                    if (replay != null)
+                        return replay;
+                    throw;
+                }
+            }
+
             var publishedRows = new List<DailyTicketAssignmentPublishedEntity>();
 
             foreach (var assignment in draftAssignments)
@@ -1733,16 +1773,7 @@ namespace SmartGridSuite.Api.Controllers
                  * Active/Removed/Completed state on the source assignment determines
                  * whether old published rows are still actionable by Field Tech.
                  */
-                await _db.SaveChangesAsync(ct);
-                await TicketAssigneeReconciler.ReconcileAsync(
-                    _db, affectedTicketIds, workDate, ct);
-                await _db.SaveChangesAsync(ct);
-                await publishTransaction.CommitAsync(ct);
-                _logger.LogInformation(
-                    "Daily assignment publish committed. TraceId={TraceId} Version={Version} TicketCount=0 ElapsedMs={ElapsedMs}",
-                    HttpContext.TraceIdentifier, nextPublishedVersion, publishTimer.ElapsedMilliseconds);
-
-                return Ok(new PublishDailyAssignmentTargetResponse
+                var emptyResponse = new PublishDailyAssignmentTargetResponse
                 {
                     WorkDate = rosterDate,
                     TargetType = cleanTargetType,
@@ -1760,8 +1791,22 @@ namespace SmartGridSuite.Api.Controllers
                     EmailStatus = "Skipped",
                     EmailMessage =
                         "No tickets are currently published for this target. Email was not sent."
-                });
+                };
+
+                if (receipt != null)
+                    receipt.ResponseJson = System.Text.Json.JsonSerializer.Serialize(emptyResponse);
+                await _db.SaveChangesAsync(ct);
+                await TicketAssigneeReconciler.ReconcileAsync(
+                    _db, affectedTicketIds, workDate, ct);
+                await _db.SaveChangesAsync(ct);
+                await publishTransaction.CommitAsync(ct);
+                _logger.LogInformation(
+                    "Daily assignment publish committed. TraceId={TraceId} Version={Version} TicketCount=0 ElapsedMs={ElapsedMs}",
+                    HttpContext.TraceIdentifier, nextPublishedVersion, publishTimer.ElapsedMilliseconds);
+
+                return Ok(emptyResponse);
             }
+
             /*
              * Every publish is an immutable historical snapshot.
              *
@@ -1772,6 +1817,28 @@ namespace SmartGridSuite.Api.Controllers
              */
             _db.DailyTicketAssignmentPublished.AddRange(
                 publishedRows);
+
+            var response = new PublishDailyAssignmentTargetResponse
+            {
+                WorkDate = rosterDate,
+
+                TargetType = cleanTargetType,
+                TruckId = truckId == null ? null : (int?)truckId.Value,
+                TechnicianId = technicianId == null ? null : (int?)technicianId.Value,
+
+                PublishedVersion = nextPublishedVersion,
+                PublishedAt = now,
+                PublishedBy = publishedBy,
+
+                PublishedCount = publishedRows.Count,
+                TicketIds = currentTicketIds.OrderBy(x => x).ToList(),
+
+                EmailStatus = "Unconfirmed",
+                EmailMessage = "Publication saved. Email outcome has not yet been recorded."
+            };
+
+            if (receipt != null)
+                receipt.ResponseJson = System.Text.Json.JsonSerializer.Serialize(response);
 
             await _db.SaveChangesAsync(ct);
             await TicketAssigneeReconciler.ReconcileAsync(
@@ -1808,25 +1875,44 @@ namespace SmartGridSuite.Api.Controllers
                 "Daily assignment publish email finished. TraceId={TraceId} Version={Version} EmailStatus={EmailStatus} EmailLogId={EmailLogId} ElapsedMs={ElapsedMs}",
                 HttpContext.TraceIdentifier, nextPublishedVersion, emailResult.Status, emailResult.LogId, publishTimer.ElapsedMilliseconds);
 
-            return Ok(new PublishDailyAssignmentTargetResponse
+            response.EmailLogId = emailResult.LogId;
+            response.EmailStatus = emailResult.Status;
+            response.EmailMessage = emailResult.Message;
+
+            if (receipt != null)
             {
-                WorkDate = rosterDate,
+                try
+                {
+                    var json = System.Text.Json.JsonSerializer.Serialize(response);
+                    using var receiptBudget = new CancellationTokenSource(TimeSpan.FromSeconds(2));
+                    await _db.DailyAssignmentPublishReceipts
+                        .Where(x => x.RequestId == requestId)
+                        .ExecuteUpdateAsync(setters => setters.SetProperty(x => x.ResponseJson, json), receiptBudget.Token);
+                }
+                catch (Exception ex)
+                {
+                    _logger.LogError(ex, "Could not update email outcome on publication receipt {RequestId}", requestId);
+                }
+            }
 
-                TargetType = cleanTargetType,
-                TruckId = truckId == null ? null : (int?)truckId.Value,
-                TechnicianId = technicianId == null ? null : (int?)technicianId.Value,
+            return Ok(response);
+        }
 
-                PublishedVersion = nextPublishedVersion,
-                PublishedAt = now,
-                PublishedBy = publishedBy,
-
-                PublishedCount = publishedRows.Count,
-                TicketIds = currentTicketIds.OrderBy(x => x).ToList(),
-
-                EmailLogId = emailResult.LogId,
-                EmailStatus = emailResult.Status,
-                EmailMessage = emailResult.Message
-            });
+        private async Task<ActionResult<PublishDailyAssignmentTargetResponse>?> ReadPublishReceiptAsync(
+            string requestId, string requestIdentity, CancellationToken ct)
+        {
+            var existing = await _db.DailyAssignmentPublishReceipts.AsNoTracking()
+                .SingleOrDefaultAsync(x => x.RequestId == requestId, ct);
+            if (existing == null)
+                return null;
+            if (!string.Equals(existing.RequestIdentity, requestIdentity, StringComparison.Ordinal))
+                return Conflict("This publication request ID belongs to a different route.");
+            var response = System.Text.Json.JsonSerializer.Deserialize<PublishDailyAssignmentTargetResponse>(existing.ResponseJson);
+            if (response == null)
+                throw new InvalidOperationException("Publication receipt could not be read.");
+            _logger.LogInformation("Replayed committed daily assignment publication. RequestId={RequestId} Version={Version}",
+                requestId, response.PublishedVersion);
+            return Ok(response);
         }
 
         private static DailyAssignmentTicketDto MapTicketPoolItem(TicketEntity ticket, Dictionary<long, DailyTicketAssignmentEntity> assignmentByTicketId,
