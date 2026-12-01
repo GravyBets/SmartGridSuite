@@ -63,6 +63,7 @@ namespace SmartGridSuite.Client.Views.Dispatcher.Panes
         private string _ticketSearchText = "";
 
         private int _busyOverlayDepth;
+        private readonly Dictionary<string, Guid> _pendingPublishRequests = new();
 
         private AssignmentTargetVm? _selectedTarget;
 
@@ -2032,6 +2033,27 @@ namespace SmartGridSuite.Client.Views.Dispatcher.Panes
             if (confirm != MessageBoxResult.Yes)
                 return;
 
+            var routeKey = $"{Board.WorkDate:yyyy-MM-dd}|{target.TargetType}|{target.TruckId}|{target.TechnicianId}";
+            if (_pendingPublishRequests.TryGetValue(routeKey, out var pendingId))
+            {
+                var retryChoice = MessageBox.Show(
+                    "A previous publication was not confirmed.\n\n" +
+                    "Yes: retry that same request without creating another publication if it already succeeded. " +
+                    "If it did not succeed, the current server route will be published.\n\n" +
+                    "No: start a new publication only if you verified the previous outcome.\n\n" +
+                    "Cancel: return to the board.",
+                    "Previous Publication Not Confirmed", MessageBoxButton.YesNoCancel, MessageBoxImage.Warning);
+                if (retryChoice == MessageBoxResult.Cancel)
+                    return;
+                if (retryChoice == MessageBoxResult.No)
+                    pendingId = Guid.NewGuid();
+            }
+            else
+            {
+                pendingId = Guid.NewGuid();
+            }
+
+            _pendingPublishRequests[routeKey] = pendingId;
             ShowBusyOverlay($"Saving and publishing list for {target.PrimaryText}...");
 
             try
@@ -2040,6 +2062,7 @@ namespace SmartGridSuite.Client.Views.Dispatcher.Panes
 
                 var req = new PublishDailyAssignmentTargetRequest
                 {
+                    ClientRequestId = pendingId,
                     WorkDate = Board.WorkDate,
                     TargetType = target.TargetType,
                     TruckId = target.TruckId,
@@ -2054,12 +2077,14 @@ namespace SmartGridSuite.Client.Views.Dispatcher.Panes
                 if (result == null)
                     throw new InvalidOperationException("The server returned no publication confirmation.");
 
+                _pendingPublishRequests.Remove(routeKey);
                 var refreshed = await LoadBoardAsync(showError: false);
                 var savedMessage = result.PublishedCount == 0
                     ? $"Saved and published an empty list for {target.PrimaryText}."
                     : $"Saved and published {result.PublishedCount} ticket(s) for {target.PrimaryText} as version {result.PublishedVersion}.";
 
-                var emailFailed = string.Equals(result.EmailStatus, "Failed", StringComparison.OrdinalIgnoreCase);
+                var emailFailed = string.Equals(result.EmailStatus, "Failed", StringComparison.OrdinalIgnoreCase) ||
+                    string.Equals(result.EmailStatus, "Unconfirmed", StringComparison.OrdinalIgnoreCase);
                 var warning = emailFailed
                     ? "Assignment email delivery was not confirmed. Check the email log before resending."
                     : "";
@@ -2076,6 +2101,7 @@ namespace SmartGridSuite.Client.Views.Dispatcher.Panes
             }
             catch (ApiClient.ApiException ex) when (ex.StatusCode >= 400 && ex.StatusCode < 500)
             {
+                _pendingPublishRequests.Remove(routeKey);
                 StatusText = $"Save & Publish rejected: {ex.Body ?? ex.Message}";
                 MessageBox.Show(ex.Body ?? ex.Message, "Save & Publish Rejected",
                     MessageBoxButton.OK, MessageBoxImage.Error);
@@ -2083,7 +2109,7 @@ namespace SmartGridSuite.Client.Views.Dispatcher.Panes
             catch (Exception ex)
             {
                 // A timeout, connection loss or server error may occur after the commit.
-                // Never automatically repeat this POST: it creates a new publication.
+                // Keep the original key for an explicit retry. Never silently issue a new publication.
                 var refreshed = await LoadBoardAsync(showError: false);
                 var guidance = refreshed
                     ? "The assignment board was refreshed. Verify the published route and email status before publishing again."
