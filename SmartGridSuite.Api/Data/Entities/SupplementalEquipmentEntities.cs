@@ -13,6 +13,7 @@ namespace SmartGridSuite.Api.Data.Entities
     {
         public long Id { get; set; }
         public string SiteId { get; set; } = "";
+        public string ClientRequestId { get; set; } = "";
         public long DeviceTypeId { get; set; }
         public SupplementalEquipmentTypeEntity DeviceType { get; set; } = null!;
         public string SerialNumber { get; set; } = "";
