@@ -146,6 +146,14 @@ namespace SmartGridSuite.Client.Services
                 ct);
         }
 
+        public async Task<List<SiteSearchIndexItemDto>> GetSiteSearchIndexAsync()
+        {
+            // Bound the entire index request including response body download.
+            using var budget = new CancellationTokenSource(TimeSpan.FromSeconds(15));
+            return await GetAsync<List<SiteSearchIndexItemDto>>(
+                "api/site-dashboard/search-index", budget.Token) ?? new List<SiteSearchIndexItemDto>();
+        }
+
         // Loads one Site Dashboard through the centralized API connection handling.
         public async Task<SiteDashboardResponseDto?> GetSiteDashboardAsync(string siteId, CancellationToken cancellationToken = default)
         {
