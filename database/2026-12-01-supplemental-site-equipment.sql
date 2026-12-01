@@ -13,6 +13,7 @@ CREATE TABLE IF NOT EXISTS supplemental_equipment_types (
 CREATE TABLE IF NOT EXISTS supplemental_site_equipment (
     id BIGINT NOT NULL AUTO_INCREMENT,
     site_id VARCHAR(50) NOT NULL,
+    client_request_id VARCHAR(36) CHARACTER SET ascii COLLATE ascii_bin NOT NULL,
     device_type_id BIGINT NOT NULL,
     serial_number VARCHAR(255) NOT NULL,
     is_active TINYINT(1) NOT NULL DEFAULT 1,
@@ -22,6 +23,7 @@ CREATE TABLE IF NOT EXISTS supplemental_site_equipment (
     updated_at_utc DATETIME(6) NOT NULL,
     updated_by VARCHAR(100) NOT NULL,
     PRIMARY KEY (id),
+    UNIQUE KEY ux_supplemental_site_equipment_request (client_request_id),
     KEY ix_supplemental_site_equipment_site_active (site_id, is_active),
     KEY ix_supplemental_site_equipment_type (device_type_id),
     CONSTRAINT fk_supplemental_equipment_type FOREIGN KEY (device_type_id)
