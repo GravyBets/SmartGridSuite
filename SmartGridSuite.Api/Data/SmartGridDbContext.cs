@@ -158,8 +158,64 @@ namespace SmartGridSuite.Api.Data
         public DbSet<DailyAssignmentPublishReceiptEntity> DailyAssignmentPublishReceipts => Set<DailyAssignmentPublishReceiptEntity>();
         public DbSet<DailyAssignmentEmailOutboxEntity> DailyAssignmentEmailOutbox => Set<DailyAssignmentEmailOutboxEntity>();
 
+        public DbSet<SupplementalEquipmentTypeEntity> SupplementalEquipmentTypes => Set<SupplementalEquipmentTypeEntity>();
+        public DbSet<SupplementalSiteEquipmentEntity> SupplementalSiteEquipment => Set<SupplementalSiteEquipmentEntity>();
+        public DbSet<SupplementalEquipmentHistoryEntity> SupplementalEquipmentHistory => Set<SupplementalEquipmentHistoryEntity>();
+
         protected override void OnModelCreating(ModelBuilder modelBuilder)
         {
+            modelBuilder.Entity<SupplementalEquipmentTypeEntity>(e =>
+            {
+                e.ToTable("supplemental_equipment_types");
+                e.HasKey(x => x.Id);
+                e.Property(x => x.Id).HasColumnName("id").ValueGeneratedOnAdd();
+                e.Property(x => x.DisplayName).HasColumnName("display_name").HasMaxLength(100).IsRequired();
+                e.Property(x => x.IsActive).HasColumnName("is_active");
+                e.Property(x => x.CreatedAtUtc).HasColumnName("created_at_utc").HasColumnType("datetime(6)");
+                e.Property(x => x.UpdatedAtUtc).HasColumnName("updated_at_utc").HasColumnType("datetime(6)");
+                e.HasIndex(x => x.DisplayName).IsUnique().HasDatabaseName("ux_supplemental_equipment_type_name");
+            });
+
+            modelBuilder.Entity<SupplementalSiteEquipmentEntity>(e =>
+            {
+                e.ToTable("supplemental_site_equipment");
+                e.HasKey(x => x.Id);
+                e.Property(x => x.Id).HasColumnName("id").ValueGeneratedOnAdd();
+                e.Property(x => x.SiteId).HasColumnName("site_id").HasMaxLength(50).IsRequired();
+                e.Property(x => x.ClientRequestId).HasColumnName("client_request_id").HasColumnType("varchar(36)").HasMaxLength(36).IsRequired();
+                e.Property(x => x.DeviceTypeId).HasColumnName("device_type_id");
+                e.Property(x => x.SerialNumber).HasColumnName("serial_number").HasMaxLength(255).IsRequired();
+                e.Property(x => x.IsActive).HasColumnName("is_active");
+                e.Property(x => x.Version).HasColumnName("version").IsConcurrencyToken();
+                e.Property(x => x.CreatedAtUtc).HasColumnName("created_at_utc").HasColumnType("datetime(6)");
+                e.Property(x => x.CreatedBy).HasColumnName("created_by").HasMaxLength(100).IsRequired();
+                e.Property(x => x.UpdatedAtUtc).HasColumnName("updated_at_utc").HasColumnType("datetime(6)");
+                e.Property(x => x.UpdatedBy).HasColumnName("updated_by").HasMaxLength(100).IsRequired();
+                e.HasIndex(x => x.ClientRequestId).IsUnique().HasDatabaseName("ux_supplemental_site_equipment_request");
+                e.HasIndex(x => new { x.SiteId, x.IsActive }).HasDatabaseName("ix_supplemental_site_equipment_site_active");
+                e.HasIndex(x => x.DeviceTypeId).HasDatabaseName("ix_supplemental_site_equipment_type");
+                e.HasOne(x => x.DeviceType).WithMany().HasForeignKey(x => x.DeviceTypeId)
+                    .OnDelete(DeleteBehavior.Restrict).HasConstraintName("fk_supplemental_equipment_type");
+            });
+
+            modelBuilder.Entity<SupplementalEquipmentHistoryEntity>(e =>
+            {
+                e.ToTable("supplemental_equipment_history");
+                e.HasKey(x => x.Id);
+                e.Property(x => x.Id).HasColumnName("id").ValueGeneratedOnAdd();
+                e.Property(x => x.DeviceId).HasColumnName("device_id");
+                e.Property(x => x.EventType).HasColumnName("event_type").HasMaxLength(20).IsRequired();
+                e.Property(x => x.DeviceNameSnapshot).HasColumnName("device_name_snapshot").HasMaxLength(100).IsRequired();
+                e.Property(x => x.OldSerialNumber).HasColumnName("old_serial_number").HasMaxLength(255);
+                e.Property(x => x.NewSerialNumber).HasColumnName("new_serial_number").HasMaxLength(255);
+                e.Property(x => x.TicketId).HasColumnName("ticket_id");
+                e.Property(x => x.WriteUpId).HasColumnName("writeup_id");
+                e.Property(x => x.ChangedAtUtc).HasColumnName("changed_at_utc").HasColumnType("datetime(6)");
+                e.Property(x => x.ChangedBy).HasColumnName("changed_by").HasMaxLength(100).IsRequired();
+                e.HasIndex(x => new { x.DeviceId, x.ChangedAtUtc }).HasDatabaseName("ix_supplemental_equipment_history_device");
+                e.HasOne(x => x.Device).WithMany().HasForeignKey(x => x.DeviceId)
+                    .OnDelete(DeleteBehavior.Restrict).HasConstraintName("fk_supplemental_equipment_history_device");
+            });
             modelBuilder.Entity<DailyAssignmentEmailOutboxEntity>(e =>
             {
                 e.ToTable("daily_assignment_email_outbox");
