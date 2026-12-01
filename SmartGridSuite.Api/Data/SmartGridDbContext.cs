@@ -163,7 +163,8 @@ namespace SmartGridSuite.Api.Data
             {
                 e.ToTable("daily_assignment_publish_receipts");
                 e.HasKey(x => x.RequestId);
-                e.Property(x => x.RequestId).HasColumnName("request_id").HasColumnType("char(36)");
+                // Keep the receipt key textual; Pomelo reserves CHAR(36) for GUID mapping.
+                e.Property(x => x.RequestId).HasColumnName("request_id").HasColumnType("varchar(36)").HasMaxLength(36).ValueGeneratedNever();
                 e.Property(x => x.RequestIdentity).HasColumnName("request_identity").HasMaxLength(255).IsRequired();
                 e.Property(x => x.ResponseJson).HasColumnName("response_json").HasColumnType("longtext").IsRequired();
                 e.Property(x => x.CreatedAtUtc).HasColumnName("created_at_utc").HasColumnType("datetime(6)");
