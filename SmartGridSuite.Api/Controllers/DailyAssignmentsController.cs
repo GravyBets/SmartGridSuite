@@ -19,6 +19,7 @@ namespace SmartGridSuite.Api.Controllers
         private readonly TruckBoardInitializationService _truckBoardInitialization;
         private readonly DailyAssignmentRolloverService _dailyAssignmentRollover;
         private readonly EmailService _emailService;
+        private readonly DailyAssignmentEmailQueueSettings _emailQueueSettings;
 
         private readonly DailyAssignmentEmailSequenceService
             _dailyAssignmentEmailSequence;
@@ -38,6 +39,7 @@ namespace SmartGridSuite.Api.Controllers
             TruckBoardInitializationService truckBoardInitialization,
             DailyAssignmentRolloverService dailyAssignmentRollover,
             EmailService emailService,
+            DailyAssignmentEmailQueueSettings emailQueueSettings,
             DailyAssignmentEmailSequenceService dailyAssignmentEmailSequence,
             ILogger<DailyAssignmentsController> logger)
         {
@@ -51,6 +53,7 @@ namespace SmartGridSuite.Api.Controllers
 
             _emailService =
                 emailService;
+            _emailQueueSettings = emailQueueSettings;
 
             _dailyAssignmentEmailSequence =
                 dailyAssignmentEmailSequence;
@@ -1843,11 +1846,48 @@ namespace SmartGridSuite.Api.Controllers
             await _db.SaveChangesAsync(ct);
             await TicketAssigneeReconciler.ReconcileAsync(
                 _db, affectedTicketIds, workDate, ct);
+
+            if (_emailQueueSettings.Enabled)
+            {
+                // Render the exact published snapshot now. Defer SMTP and successful
+                // email sequence numbering to the independent worker.
+                var titleToken = "SGS_ASSIGNMENT_TITLE_" + Guid.NewGuid().ToString("N");
+                var prepared = await PrepareDailyAssignmentEmailAsync(
+                    rosterDate, publishedBy, cleanTargetType, truckId, technicianId,
+                    nextPublishedVersion, now, isModifiedPublish, previousPublishedRowsForEmail,
+                    publishedRows, ticketsById, trucksById, truckTechNamesByTruckId,
+                    techniciansById, truckEmailRecipientsByTruckId, technicianEmailRecipientsById,
+                    titleToken, ct);
+
+                _db.DailyAssignmentEmailOutbox.Add(new DailyAssignmentEmailOutboxEntity
+                {
+                    RequestId = requestId,
+                    WorkDate = rosterDate,
+                    TargetDisplay = prepared.TargetDisplay,
+                    TitleToken = titleToken,
+                    PayloadJson = System.Text.Json.JsonSerializer.Serialize(prepared.Request),
+                    Status = "Queued",
+                    CreatedAtUtc = DateTime.UtcNow
+                });
+
+                response.EmailStatus = "Queued";
+                response.EmailMessage = "Assignment email queued for delivery.";
+                if (receipt != null)
+                    receipt.ResponseJson = System.Text.Json.JsonSerializer.Serialize(response);
+            }
+
             await _db.SaveChangesAsync(ct);
             await publishTransaction.CommitAsync(ct);
             _logger.LogInformation(
                 "Daily assignment publish committed. TraceId={TraceId} Version={Version} TicketCount={TicketCount} ElapsedMs={ElapsedMs}",
                 HttpContext.TraceIdentifier, nextPublishedVersion, publishedRows.Count, publishTimer.ElapsedMilliseconds);
+
+            if (_emailQueueSettings.Enabled)
+            {
+                _logger.LogInformation("Assignment email queued. TraceId={TraceId} Version={Version}",
+                    HttpContext.TraceIdentifier, nextPublishedVersion);
+                return Ok(response);
+            }
 
             // Once committed, delivery is best effort and should not be cancelled solely
             // because the dispatcher lost the HTTP connection. Keep a bounded budget.
@@ -2263,125 +2303,12 @@ namespace SmartGridSuite.Api.Controllers
         {
             try
             {
-                var currentPublishedRows = publishedRows
-                    .OrderBy(x => x.SortOrder)
-                    .ThenBy(x => x.Id)
-                    .ToList();
-
-                var currentTicketIdSet = currentPublishedRows
-                    .Select(x => x.TicketId)
-                    .Distinct()
-                    .ToHashSet();
-
-                var currentTicketsById = ticketsById
-                    .Where(x => currentTicketIdSet.Contains(x.Key))
-                    .ToDictionary(x => x.Key, x => x.Value);
-
-                var recipients = ResolveDailyAssignmentEmailRecipients(
-                    truckId,
-                    technicianId,
-                    truckEmailRecipientsByTruckId,
-                    technicianEmailRecipientsById);
-
-                var targetDisplay = BuildDailyAssignmentEmailTargetDisplay(
-                    targetType,
-                    truckId,
-                    technicianId,
-                    trucksById,
-                    truckTechNamesByTruckId,
-                    techniciansById);
-
-                var truckNumberDisplay = ResolveTruckNumberDisplay(
-                    truckId,
-                    trucksById);
-
-                var publishedByDisplayName = await ResolvePublishedByDisplayNameAsync(
-                    publishedBy,
-                    ct);
-
-                /*
-                 * Route comparison and email sequencing are separate concerns.
-                 *
-                 * isModifiedPublish tells us whether a previous route snapshot exists,
-                 * which controls whether the Changes Since Previous Publish section appears.
-                 *
-                 * EmailSequence tells us whether an assignment email has already been
-                 * successfully sent to this target today.
-                 */
-                var emailSequence =
-                    await _dailyAssignmentEmailSequence.GetNextAsync(
-                        targetDisplay,
-                        workDate,
-                        ct);
-
-                var emailTitle =
-                    emailSequence.Title;
-
-                var changeSummaryHtml =
-                    isModifiedPublish
-                        ? DailyAssignmentEmailRenderer.BuildDailyAssignmentChangeSummaryHtml(
-                            previousPublishedRows,
-                            currentPublishedRows,
-                            ticketsById)
-                        : "";
-
-                var subject =
-                    $"{targetDisplay} - " +
-                    $"{emailTitle} - " +
-                    $"{workDate:MM/dd/yyyy}";
-
-                var body = DailyAssignmentEmailRenderer.BuildDailyAssignmentPublishedEmailBody(
-                    workDate,
-                    targetDisplay,
-                    truckNumberDisplay,
-                    publishedByDisplayName,
-                    publishedAt,
-                    emailTitle,
-                    changeSummaryHtml,
-                    currentPublishedRows,
-                    currentTicketsById);
-
-                var ticketIds = currentPublishedRows
-                    .Select(x => x.TicketId)
-                    .Distinct()
-                    .OrderBy(x => x)
-                    .ToList();
-
-                TicketEntity? onlyTicket = null;
-
-                if (ticketIds.Count == 1)
-                    currentTicketsById.TryGetValue(ticketIds[0], out onlyTicket);
-
-                var allEmailsAddress = await GetAllEmailsAddressAsync(ct);
-
-                return await _emailService.SendAsync(
-                    new EmailSendRequest
-                    {
-                        EmailType = "DailyAssignment",
-
-                        ToAddresses = recipients
-                            .Select(x => x.EmailAddress)
-                            .Where(x => !string.IsNullOrWhiteSpace(x))
-                            .Distinct(StringComparer.OrdinalIgnoreCase)
-                            .ToList(),
-
-                        CcAddresses = string.IsNullOrWhiteSpace(allEmailsAddress)
-                            ? Array.Empty<string>()
-                            : new[] { allEmailsAddress },
-
-                        Subject = subject,
-                        Body = body,
-                        IsHtml = true,
-
-                        CreatedBy = publishedBy,
-
-                        RelatedTicketId = ticketIds.Count == 1
-                            ? ticketIds[0]
-                            : null,
-
-                        RelatedSite = onlyTicket?.Site
-                    },
-                    ct);
+                var prepared = await PrepareDailyAssignmentEmailAsync(
+                    workDate, publishedBy, targetType, truckId, technicianId, publishedVersion, publishedAt,
+                    isModifiedPublish, previousPublishedRows, publishedRows, ticketsById, trucksById,
+                    truckTechNamesByTruckId, techniciansById, truckEmailRecipientsByTruckId,
+                    technicianEmailRecipientsById, null, ct);
+                return await _emailService.SendAsync(prepared.Request, ct);
             }
             catch (Exception ex)
             {
@@ -2398,6 +2325,141 @@ namespace SmartGridSuite.Api.Controllers
                     Message = ex.Message
                 };
             }
+        }
+
+        private async Task<(EmailSendRequest Request, string TargetDisplay)> PrepareDailyAssignmentEmailAsync(
+            DateTime workDate,
+            string publishedBy,
+            string targetType,
+            uint? truckId,
+            uint? technicianId,
+            int publishedVersion,
+            DateTime publishedAt,
+            bool isModifiedPublish,
+            IReadOnlyList<DailyTicketAssignmentPublishedEntity> previousPublishedRows,
+            IReadOnlyList<DailyTicketAssignmentPublishedEntity> publishedRows,
+            IReadOnlyDictionary<long, TicketEntity> ticketsById,
+            IReadOnlyDictionary<uint, TruckEntity> trucksById,
+            IReadOnlyDictionary<uint, List<string>> truckTechNamesByTruckId,
+            IReadOnlyDictionary<uint, TechnicianEntity> techniciansById,
+            IReadOnlyDictionary<uint, List<DailyAssignmentEmailRecipient>> truckEmailRecipientsByTruckId,
+            IReadOnlyDictionary<uint, DailyAssignmentEmailRecipient> technicianEmailRecipientsById,
+            string? titleOverride,
+            CancellationToken ct)
+        {
+            var currentPublishedRows = publishedRows
+                .OrderBy(x => x.SortOrder)
+                .ThenBy(x => x.Id)
+                .ToList();
+
+            var currentTicketIdSet = currentPublishedRows
+                .Select(x => x.TicketId)
+                .Distinct()
+                .ToHashSet();
+
+            var currentTicketsById = ticketsById
+                .Where(x => currentTicketIdSet.Contains(x.Key))
+                .ToDictionary(x => x.Key, x => x.Value);
+
+            var recipients = ResolveDailyAssignmentEmailRecipients(
+                truckId,
+                technicianId,
+                truckEmailRecipientsByTruckId,
+                technicianEmailRecipientsById);
+
+            var targetDisplay = BuildDailyAssignmentEmailTargetDisplay(
+                targetType,
+                truckId,
+                technicianId,
+                trucksById,
+                truckTechNamesByTruckId,
+                techniciansById);
+
+            var truckNumberDisplay = ResolveTruckNumberDisplay(
+                truckId,
+                trucksById);
+
+            var publishedByDisplayName = await ResolvePublishedByDisplayNameAsync(
+                publishedBy,
+                ct);
+
+            /*
+             * Route comparison and email sequencing are separate concerns.
+             *
+             * isModifiedPublish tells us whether a previous route snapshot exists,
+             * which controls whether the Changes Since Previous Publish section appears.
+             *
+             * EmailSequence tells us whether an assignment email has already been
+             * successfully sent to this target today.
+             */
+            var emailTitle = titleOverride ??
+                (await _dailyAssignmentEmailSequence.GetNextAsync(
+                    targetDisplay, workDate, ct)).Title;
+
+            var changeSummaryHtml =
+                isModifiedPublish
+                    ? DailyAssignmentEmailRenderer.BuildDailyAssignmentChangeSummaryHtml(
+                        previousPublishedRows,
+                        currentPublishedRows,
+                        ticketsById)
+                    : "";
+
+            var subject =
+                $"{targetDisplay} - " +
+                $"{emailTitle} - " +
+                $"{workDate:MM/dd/yyyy}";
+
+            var body = DailyAssignmentEmailRenderer.BuildDailyAssignmentPublishedEmailBody(
+                workDate,
+                targetDisplay,
+                truckNumberDisplay,
+                publishedByDisplayName,
+                publishedAt,
+                emailTitle,
+                changeSummaryHtml,
+                currentPublishedRows,
+                currentTicketsById);
+
+            var ticketIds = currentPublishedRows
+                .Select(x => x.TicketId)
+                .Distinct()
+                .OrderBy(x => x)
+                .ToList();
+
+            TicketEntity? onlyTicket = null;
+
+            if (ticketIds.Count == 1)
+                currentTicketsById.TryGetValue(ticketIds[0], out onlyTicket);
+
+            var allEmailsAddress = await GetAllEmailsAddressAsync(ct);
+
+            var request = new EmailSendRequest
+                {
+                    EmailType = "DailyAssignment",
+
+                    ToAddresses = recipients
+                        .Select(x => x.EmailAddress)
+                        .Where(x => !string.IsNullOrWhiteSpace(x))
+                        .Distinct(StringComparer.OrdinalIgnoreCase)
+                        .ToList(),
+
+                    CcAddresses = string.IsNullOrWhiteSpace(allEmailsAddress)
+                        ? Array.Empty<string>()
+                        : new[] { allEmailsAddress },
+
+                    Subject = subject,
+                    Body = body,
+                    IsHtml = true,
+
+                    CreatedBy = publishedBy,
+
+                    RelatedTicketId = ticketIds.Count == 1
+                        ? ticketIds[0]
+                        : null,
+
+                    RelatedSite = onlyTicket?.Site
+                };
+            return (request, targetDisplay);
         }
 
         private static List<DailyAssignmentEmailRecipient> ResolveDailyAssignmentEmailRecipients(
