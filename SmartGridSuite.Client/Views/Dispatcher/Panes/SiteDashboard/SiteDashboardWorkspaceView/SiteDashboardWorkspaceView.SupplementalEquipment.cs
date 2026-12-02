@@ -12,12 +12,9 @@ namespace SmartGridSuite.Client.Views.Dispatcher.Panes.SiteDashboard
         private Func<string>? _supplementalActor;
         private string _supplementalSite = "";
         private int _supplementalGeneration;
-        private bool _supplementalLoaded;
         private bool _supplementalLoading;
         private bool _supplementalMutating;
         private List<SupplementalSiteEquipmentDto> _supplementalDevices = new();
-        private readonly Dictionary<string, AddSupplementalSiteEquipmentRequest> _pendingDeviceAdds =
-            new(StringComparer.OrdinalIgnoreCase);
 
         public void ConfigureSupplementalEquipment(ApiClient api, Func<string> actor)
         {
@@ -30,14 +27,7 @@ namespace SmartGridSuite.Client.Views.Dispatcher.Panes.SiteDashboard
             _supplementalGeneration++;
             _supplementalSite = (site ?? "").Trim().ToUpperInvariant();
             _supplementalDevices.Clear();
-            _supplementalLoaded = false;
             _supplementalLoading = false;
-            if (NewSerializedDeviceEditor == null)
-                return;
-
-            NewSerializedDeviceEditor.Visibility = Visibility.Collapsed;
-            NewSerializedDeviceType.ItemsSource = null;
-            NewSerializedDeviceSerial.Clear();
             SetSupplementalStatus("");
             UpdateSupplementalControls();
         }
@@ -60,7 +50,6 @@ namespace SmartGridSuite.Client.Views.Dispatcher.Panes.SiteDashboard
                 return;
             AddSerializedDeviceButton.Visibility = IsLinemanAccessMode ? Visibility.Collapsed : Visibility.Visible;
             AddSerializedDeviceButton.IsEnabled = CanModifySupplemental && !_supplementalLoading && !_supplementalMutating;
-            NewSerializedDeviceEditor.IsEnabled = !_supplementalMutating;
         }
 
         public async Task RefreshSupplementalEquipmentAsync()
@@ -81,7 +70,6 @@ namespace SmartGridSuite.Client.Views.Dispatcher.Panes.SiteDashboard
                 if (generation != _supplementalGeneration)
                     return;
                 _supplementalDevices = devices;
-                _supplementalLoaded = true;
                 SetSupplementalStatus("");
                 RefreshEquipmentCards();
             }
@@ -111,55 +99,23 @@ namespace SmartGridSuite.Client.Views.Dispatcher.Panes.SiteDashboard
 
         private async void AddSerializedDevice_Click(object sender, RoutedEventArgs e)
         {
-            if (!CanModifySupplemental || _supplementalMutating || _supplementalLoading)
+            if (!CanModifySupplemental || _supplementalMutating || _supplementalLoading || !CanAddReplacementEntry())
                 return;
-
             var generation = _supplementalGeneration;
-            var site = _supplementalSite;
-            if (!_supplementalLoaded)
-                await RefreshSupplementalEquipmentAsync();
-            if (generation != _supplementalGeneration || !_supplementalLoaded)
-                return;
-            if (NewSerializedDeviceEditor.Visibility == Visibility.Visible)
-            {
-                NewSerializedDeviceEditor.BringIntoView();
-                return;
-            }
-
             _supplementalLoading = true;
             UpdateSupplementalControls();
-            RefreshEquipmentCards();
             try
             {
                 var types = await _supplementalApi!.GetSupplementalEquipmentTypesAsync();
-                if (generation != _supplementalGeneration)
+                if (generation != _supplementalGeneration) return;
+                types = types.Where(x => x.IsActive).OrderBy(x => x.DisplayName).ToList();
+                if (types.Count == 0)
+                {
+                    SetSupplementalStatus("No active device types. Configure them in Administration.");
                     return;
-                if (_pendingDeviceAdds.TryGetValue(site, out var pending))
-                {
-                    // A prior response may have been lost; retry the original payload.
-                    if (!types.Any(t => t.Id == pending.DeviceTypeId))
-                        types.Add(new SupplementalEquipmentTypeDto { Id = pending.DeviceTypeId,
-                            DisplayName = "Previous device type (retry)" });
-                    NewSerializedDeviceType.ItemsSource = types;
-                    NewSerializedDeviceType.SelectedItem = types.First(t => t.Id == pending.DeviceTypeId);
-                    NewSerializedDeviceSerial.Text = pending.SerialNumber;
-                    NewSerializedDeviceType.IsEnabled = false;
-                    NewSerializedDeviceSerial.IsReadOnly = true;
-                    SetSupplementalStatus("Previous save not confirmed. Retry the same device to avoid duplicates.");
                 }
-                else
-                {
-                    NewSerializedDeviceType.ItemsSource = types;
-                    NewSerializedDeviceType.SelectedIndex = -1;
-                    NewSerializedDeviceSerial.Clear();
-                    NewSerializedDeviceType.IsEnabled = true;
-                    NewSerializedDeviceSerial.IsReadOnly = false;
-                    SetSupplementalStatus(types.Count == 0
-                        ? "No active device types. Configure them in Administration." : "");
-                }
-                NewSerializedDeviceEditor.Visibility = Visibility.Visible;
-                NewSerializedDeviceEditor.BringIntoView();
-                NewSerializedDeviceType.Focus();
+                AddPendingInstallationRow(Guid.NewGuid(), types);
+                SetSupplementalStatus("");
             }
             catch (Exception ex)
             {
@@ -177,95 +133,162 @@ namespace SmartGridSuite.Client.Views.Dispatcher.Panes.SiteDashboard
             }
         }
 
-        private void CancelSerializedDevice_Click(object sender, RoutedEventArgs e)
+        private void AddPendingInstallationRow(Guid requestId,
+            IReadOnlyCollection<SupplementalEquipmentTypeDto> types, long? selectedTypeId = null,
+            string serial = "", bool focus = true, bool standaloneUnconfirmed = false)
         {
-            if (_supplementalMutating)
-                return;
-            NewSerializedDeviceEditor.Visibility = Visibility.Collapsed;
-            // Keep an uncertain request for a later retry in this dashboard instance.
-            if (!_pendingDeviceAdds.ContainsKey(_supplementalSite))
-                SetSupplementalStatus("");
-        }
-
-        private async void SaveSerializedDevice_Click(object sender, RoutedEventArgs e)
-        {
-            if (!CanModifySupplemental || _supplementalMutating || _supplementalLoading)
-                return;
-
-            var site = _supplementalSite;
-            var generation = _supplementalGeneration;
-            if (!_pendingDeviceAdds.TryGetValue(site, out var request))
+            if (!CanAddReplacementEntry()) return;
+            var card = new Border
             {
-                if (NewSerializedDeviceType.SelectedItem is not SupplementalEquipmentTypeDto type)
+                Margin = new Thickness(0, 0, 0, 8), Padding = new Thickness(10),
+                CornerRadius = new CornerRadius(8),
+                BorderBrush = TryFindResource("SurfaceBorder") as System.Windows.Media.Brush,
+                BorderThickness = new Thickness(1),
+                Background = TryFindResource("SurfaceBg") as System.Windows.Media.Brush
+            };
+            var root = new StackPanel();
+            var header = new Grid { Margin = new Thickness(0, 0, 0, 10) };
+            header.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) });
+            header.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
+            header.Children.Add(new TextBlock
+            {
+                Text = "New Device", FontSize = 12, FontWeight = FontWeights.SemiBold,
+                Foreground = TryFindResource("TextPrimary") as System.Windows.Media.Brush,
+                VerticalAlignment = VerticalAlignment.Center
+            });
+            var remove = CreateEquipmentTrashButton("Remove entry");
+            Grid.SetColumn(remove, 1);
+            header.Children.Add(remove);
+            root.Children.Add(header);
+            var fields = new Grid();
+            fields.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) });
+            fields.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(4) });
+            fields.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1.5, GridUnitType.Star) });
+            var typeField = new StackPanel { MinWidth = 0 };
+            typeField.Children.Add(new TextBlock
+            {
+                Text = "Type", FontSize = 11, FontWeight = FontWeights.SemiBold,
+                Foreground = TryFindResource("TextSecondary") as System.Windows.Media.Brush,
+                Margin = new Thickness(0, 0, 0, 4)
+            });
+            var picker = new ComboBox
+            {
+                Style = (Style)FindResource("ModernComboBox"),
+                Height = 30, Width = double.NaN, MinWidth = 0,
+                HorizontalAlignment = HorizontalAlignment.Stretch,
+                IsEditable = false, DisplayMemberPath = "DisplayName",
+                ItemsSource = types.ToList(), SelectedValuePath = "Id",
+                ToolTip = "Required device type"
+            };
+            if (selectedTypeId.HasValue) picker.SelectedValue = selectedTypeId.Value;
+            else picker.SelectedIndex = -1;
+            typeField.Children.Add(picker);
+            fields.Children.Add(typeField);
+            var serialField = (StackPanel)CreateReplacementField("New Serial Number", serial,
+                false, "ReplacementNewSerial", "New Serial Number");
+            var serialBox = (TextBox)serialField.Children[1];
+            serialBox.MaxLength = 255;
+            Grid.SetColumn(serialField, 2);
+            fields.Children.Add(serialField);
+            root.Children.Add(fields);
+            var save = new Button
+            {
+                Content = "Save w/o Submitting",
+                Style = (Style)FindResource("SecondaryButtonStyle"),
+                Height = 30, MinWidth = 0, Padding = new Thickness(12, 0, 12, 0),
+                Margin = new Thickness(0, 10, 0, 0),
+                HorizontalAlignment = HorizontalAlignment.Left
+            };
+            root.Children.Add(save);
+            card.Child = root;
+            var tag = new ReplacementEntryRowTag
+            {
+                InstallationRequestId = requestId, InstallationTypePicker = picker,
+                InstallationSerialBox = serialBox, StandaloneUnconfirmed = standaloneUnconfirmed
+            };
+            card.Tag = tag;
+            void SetLocked(bool locked)
+            {
+                picker.IsEnabled = !locked;
+                serialBox.IsReadOnly = locked;
+                remove.IsEnabled = !locked;
+                save.Content = tag.StandaloneUnconfirmed ? "Retry Save w/o Submitting" : "Save w/o Submitting";
+            }
+            SetLocked(standaloneUnconfirmed);
+            remove.Click += (_, _) =>
+            {
+                if (!_supplementalMutating && !tag.StandaloneUnconfirmed)
+                    ReplacementEntriesPanel.Children.Remove(card);
+            };
+            save.Click += async (_, _) =>
+            {
+                if (!CanModifySupplemental || _supplementalMutating || _supplementalLoading ||
+                    !ReplacementEntriesPanel.Children.Contains(card)) return;
+                if (picker.SelectedItem is not SupplementalEquipmentTypeDto type ||
+                    (!type.IsActive && !tag.StandaloneUnconfirmed) ||
+                    string.IsNullOrWhiteSpace(serialBox.Text))
                 {
-                    SetSupplementalStatus("Select a device type.");
-                    NewSerializedDeviceType.Focus();
+                    MessageBox.Show("Select a device type and enter its serial number.",
+                        "New Device Required", MessageBoxButton.OK, MessageBoxImage.Information);
                     return;
                 }
-
-                var serial = NewSerializedDeviceSerial.Text.Trim();
                 var actor = _supplementalActor?.Invoke()?.Trim() ?? "";
-                if (serial.Length == 0 || actor.Length == 0)
-                {
-                    SetSupplementalStatus("Serial number and technician identity are required.");
-                    NewSerializedDeviceSerial.Focus();
-                    return;
-                }
-                request = new AddSupplementalSiteEquipmentRequest
-                {
-                    ClientRequestId = Guid.NewGuid(), DeviceTypeId = type.Id,
-                    SerialNumber = serial, UpdatedBy = actor
-                };
-                _pendingDeviceAdds[site] = request;
-            }
-
-            _supplementalMutating = true;
-            UpdateSupplementalControls();
-            RefreshEquipmentCards();
-            try
-            {
-                var saved = await _supplementalApi!.AddSupplementalSiteEquipmentAsync(site, request);
-                if (saved == null)
-                    throw new InvalidOperationException("The server returned no saved device.");
-                _pendingDeviceAdds.Remove(site);
-                if (generation == _supplementalGeneration)
-                {
-                    NewSerializedDeviceEditor.Visibility = Visibility.Collapsed;
-                    _supplementalDevices.RemoveAll(x => x.Id == saved.Id);
-                    _supplementalDevices.Add(saved);
-                    _supplementalLoaded = true;
-                    SetSupplementalStatus("");
-                    RefreshEquipmentCards();
-                }
-            }
-            catch (ApiClient.ApiException ex) when (ex.StatusCode == 400 || ex.StatusCode == 409)
-            {
-                // Server explicitly rejected the request. Refresh before allowing new work.
-                _pendingDeviceAdds.Remove(site);
-                if (generation == _supplementalGeneration)
-                {
-                    NewSerializedDeviceEditor.Visibility = Visibility.Collapsed;
-                    SetSupplementalStatus(ex.Body ?? ex.Message);
-                }
-            }
-            catch (Exception ex)
-            {
-                if (generation == _supplementalGeneration)
-                {
-                    NewSerializedDeviceType.IsEnabled = false;
-                    NewSerializedDeviceSerial.IsReadOnly = true;
-                    SetSupplementalStatus("Save not confirmed. Retry the same device. " + ex.Message);
-                }
-            }
-            finally
-            {
-                _supplementalMutating = false;
+                if (actor.Length == 0) { SetSupplementalStatus("Technician identity is required."); return; }
+                if (MessageBox.Show(
+                    $"Save {type.DisplayName} ({serialBox.Text.Trim()}) directly to this site's serialized devices?\n\n" +
+                    "This will update the equipment inventory immediately. It will NOT appear in the write-up or create a Site History write-up. The device addition will still be recorded in equipment audit history.\n\n" +
+                    "Use this only to record equipment already installed or when no write-up is needed. Continue?",
+                    "Save Without Submitting", MessageBoxButton.YesNo, MessageBoxImage.Warning,
+                    MessageBoxResult.No) != MessageBoxResult.Yes) return;
+                var site = _supplementalSite;
+                var generation = _supplementalGeneration;
+                _supplementalMutating = true;
+                tag.StandaloneUnconfirmed = true;
+                SetLocked(true);
+                save.IsEnabled = false;
                 UpdateSupplementalControls();
-                RefreshEquipmentCards();
-                if (generation != _supplementalGeneration &&
-                    string.Equals(SelectedWorkspaceTabKey, "Equipment", StringComparison.OrdinalIgnoreCase))
-                    await RefreshSupplementalEquipmentAsync();
-            }
+                try
+                {
+                    var saved = await _supplementalApi!.AddSupplementalSiteEquipmentAsync(site,
+                        new AddSupplementalSiteEquipmentRequest
+                        {
+                            ClientRequestId = requestId, DeviceTypeId = type.Id,
+                            SerialNumber = serialBox.Text.Trim(), UpdatedBy = actor
+                        });
+                    if (saved == null) throw new InvalidOperationException("The server returned no saved device.");
+                    tag.StandaloneUnconfirmed = false;
+                    // Keep the card in this workspace until the direct save is confirmed.
+                    if (generation == _supplementalGeneration)
+                    {
+                        ReplacementEntriesPanel.Children.Remove(card);
+                        _supplementalDevices.RemoveAll(x => x.Id == saved.Id);
+                        _supplementalDevices.Add(saved);
+                        SetSupplementalStatus("");
+                    }
+                }
+                catch (ApiClient.ApiException ex) when (ex.StatusCode == 400 || ex.StatusCode == 409)
+                {
+                    tag.StandaloneUnconfirmed = false;
+                    if (generation == _supplementalGeneration) SetSupplementalStatus(ex.Body ?? ex.Message);
+                }
+                catch (Exception ex)
+                {
+                    if (generation == _supplementalGeneration)
+                        SetSupplementalStatus("Save not confirmed. Retry this same entry before submitting a write-up. " + ex.Message);
+                }
+                finally
+                {
+                    _supplementalMutating = false;
+                    SetLocked(tag.StandaloneUnconfirmed);
+                    save.IsEnabled = true;
+                    UpdateSupplementalControls();
+                    RefreshEquipmentCards();
+                    if (generation == _supplementalGeneration)
+                        await RefreshSupplementalEquipmentAsync();
+                }
+            };
+            ReplacementEntriesPanel.Children.Add(card);
+            if (focus) { card.BringIntoView(); picker.Focus(); }
         }
 
         private async void RemoveSupplementalDevice_Click(object sender, RoutedEventArgs e)
