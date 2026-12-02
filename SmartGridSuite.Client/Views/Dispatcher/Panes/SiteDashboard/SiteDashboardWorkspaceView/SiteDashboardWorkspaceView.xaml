@@ -1843,35 +1843,7 @@
                             <ScrollViewer x:Name="SerializedDevicesScroll" Grid.Row="2"
                                           VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled"
                                           Margin="0,10,0,0">
-                                <StackPanel>
-                                    <StackPanel x:Name="SerializedDevicesPanel"/>
-                                    <Border x:Name="NewSerializedDeviceEditor" Visibility="Collapsed"
-                                            Margin="0,10,0,0" Padding="8" CornerRadius="8"
-                                            BorderBrush="{DynamicResource SurfaceBorder}" BorderThickness="1"
-                                            Background="{DynamicResource SurfaceBg}">
-                                        <StackPanel>
-                                            <TextBlock Text="Device Type" FontSize="11" FontWeight="SemiBold"
-                                                       Foreground="{DynamicResource TextSecondary}"/>
-                                            <ComboBox x:Name="NewSerializedDeviceType" Margin="0,4,0,8"
-                                                      Style="{StaticResource ModernComboBox}"
-                                                      DisplayMemberPath="DisplayName" Height="30"
-                                                      HorizontalAlignment="Stretch" Width="Auto" IsEditable="False"/>
-                                            <TextBlock Text="Serial Number" FontSize="11" FontWeight="SemiBold"
-                                                       Foreground="{DynamicResource TextSecondary}"/>
-                                            <TextBox x:Name="NewSerializedDeviceSerial" Margin="0,4,0,8" Height="30"
-                                                     MaxLength="255" Style="{StaticResource ModernWatermarkTextBox}"
-                                                     Tag="Serial Number"/>
-                                            <StackPanel Orientation="Horizontal" HorizontalAlignment="Right">
-                                                <Button x:Name="CancelSerializedDeviceButton" Content="Cancel"
-                                                        Style="{StaticResource SecondaryButtonStyle}" Height="30" Width="76" MinWidth="0"
-                                                        Margin="0,0,4,0" Click="CancelSerializedDevice_Click"/>
-                                                <Button x:Name="SaveSerializedDeviceButton" Content="Save"
-                                                        Style="{StaticResource PrimaryButtonStyle}" Height="30" Width="76" MinWidth="0"
-                                                        Click="SaveSerializedDevice_Click"/>
-                                            </StackPanel>
-                                        </StackPanel>
-                                    </Border>
-                                </StackPanel>
+                                <StackPanel x:Name="SerializedDevicesPanel"/>
                             </ScrollViewer>
                         </Grid>
                     </Border>
