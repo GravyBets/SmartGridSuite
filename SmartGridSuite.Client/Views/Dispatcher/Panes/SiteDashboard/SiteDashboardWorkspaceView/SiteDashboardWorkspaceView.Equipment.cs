@@ -1,4 +1,5 @@
-﻿using SmartGridSuite.Contracts.Settings;
+using SmartGridSuite.Contracts.SiteDashboard;
+using SmartGridSuite.Contracts.Settings;
 using System.Runtime.InteropServices;
 using System.Windows;
 using System.Windows.Controls;
@@ -105,6 +106,7 @@ namespace SmartGridSuite.Client.Views.Dispatcher.Panes.SiteDashboard
                     serial: GetEquipmentValue("Range Extender SN", "Meter Number"),
                     swapLabel: "Range Extender");
 
+                AppendSupplementalDeviceSections();
                 return;
             }
 
@@ -122,6 +124,7 @@ namespace SmartGridSuite.Client.Views.Dispatcher.Panes.SiteDashboard
                     serial: null,
                     swapLabel: "Duplexer");
 
+                AppendSupplementalDeviceSections();
                 return;
             }
 
@@ -140,6 +143,7 @@ namespace SmartGridSuite.Client.Views.Dispatcher.Panes.SiteDashboard
                     serial: GetEquipmentValue("Antenna SN"),
                     swapLabel: "Antenna");
 
+                AppendSupplementalDeviceSections();
                 return;
             }
 
@@ -178,6 +182,8 @@ namespace SmartGridSuite.Client.Views.Dispatcher.Panes.SiteDashboard
                     serial: GetEquipmentValue("Cyberlock SN"),
                     swapLabel: "Cyberlock");
             }
+
+            AppendSupplementalDeviceSections();
 
             var hasSensitiveRows = false;
 
@@ -226,7 +232,8 @@ namespace SmartGridSuite.Client.Views.Dispatcher.Panes.SiteDashboard
             string? serial,
             string swapLabel,
             bool showModelBesideSerial = false,
-            bool usesCommunicationDeviceTypePicker = false)
+            bool usesCommunicationDeviceTypePicker = false,
+            SupplementalSiteEquipmentDto? supplementalDevice = null)
         {
             if (_serializedDeviceSectionCount > 0)
                 SerializedDevicesPanel.Children.Add(CreateSerializedDeviceSeparator());
@@ -235,7 +242,9 @@ namespace SmartGridSuite.Client.Views.Dispatcher.Panes.SiteDashboard
                 ? string.Empty
                 : serial.Trim();
 
-            var replacementKey = BuildReplacementEntryKey(swapLabel, oldSerial);
+            var replacementKey = supplementalDevice == null
+                ? BuildReplacementEntryKey(swapLabel, oldSerial)
+                : SupplementalReplacementKey(supplementalDevice.Id);
             var replacementAlreadyAdded = _activeReplacementEntryKeys.Contains(replacementKey);
 
             var section = new StackPanel();
@@ -267,8 +276,10 @@ namespace SmartGridSuite.Client.Views.Dispatcher.Panes.SiteDashboard
                 MinWidth = 82,
                 Padding = new Thickness(10, 0, 10, 0),
                 VerticalAlignment = VerticalAlignment.Center,
-                IsEnabled = !replacementAlreadyAdded,
-                ToolTip = replacementAlreadyAdded
+                IsEnabled = !replacementAlreadyAdded && supplementalDevice == null,
+                ToolTip = supplementalDevice != null
+                    ? "Supplemental device swaps require the upcoming write-up integration."
+                    : replacementAlreadyAdded
                     ? "A replacement entry already exists for this device."
                     : "Create replacement entry",
                 Tag = new SerializedDeviceInfo
@@ -285,6 +296,24 @@ namespace SmartGridSuite.Client.Views.Dispatcher.Panes.SiteDashboard
 
             headerGrid.Children.Add(titleBlock);
             headerGrid.Children.Add(swapButton);
+
+            if (supplementalDevice != null && !IsLinemanAccessMode)
+            {
+                headerGrid.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
+                var removeButton = new Button
+                {
+                    Content = CreateTrashButtonContent(),
+                    Style = (Style)FindResource("DangerButtonStyle"),
+                    Width = 26, Height = 26, Padding = new Thickness(0),
+                    Margin = new Thickness(4, 0, 0, 0),
+                    ToolTip = "Remove technician-added device; retain history",
+                    Tag = supplementalDevice,
+                    IsEnabled = CanModifySupplemental && !_supplementalMutating && !_supplementalLoading
+                };
+                removeButton.Click += RemoveSupplementalDevice_Click;
+                Grid.SetColumn(removeButton, 2);
+                headerGrid.Children.Add(removeButton);
+            }
 
             section.Children.Add(headerGrid);
 
