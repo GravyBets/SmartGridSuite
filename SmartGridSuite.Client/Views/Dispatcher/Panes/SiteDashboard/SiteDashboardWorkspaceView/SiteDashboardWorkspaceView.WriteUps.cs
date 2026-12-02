@@ -415,8 +415,7 @@ namespace SmartGridSuite.Client.Views.Dispatcher.Panes.SiteDashboard
 
         private static string BuildEquipmentReplacementLine(EquipmentReplacementWriteUpEntry entry)
         {
-            var item =
-                FriendlyReplacementItemLabel(entry.Item);
+            var item = entry.Item;
 
             var oldSerial =
                 entry.OldSerial.Trim();
@@ -471,7 +470,7 @@ namespace SmartGridSuite.Client.Views.Dispatcher.Panes.SiteDashboard
                 BadFromStock = rowTag.BadFromStock,
                 SlotLabel = rowTag.Label,
                 UsesCommunicationDeviceTypePicker = rowTag.UsesCommunicationDeviceTypePicker,
-                Item = FriendlyReplacementItemLabel(item),
+                Item = rowTag.SupplementalDeviceId.HasValue ? item.Trim() : FriendlyReplacementItemLabel(item),
                 OldSerial = GetTaggedTextBoxValue(rowBorder, "ReplacementOldSerial"),
                 NewSerial = GetTaggedTextBoxValue(rowBorder, "ReplacementNewSerial")
             };
