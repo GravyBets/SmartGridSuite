@@ -5,11 +5,11 @@
         <StackPanel>
             <DockPanel LastChildFill="True">
                 <Button DockPanel.Dock="Right" Width="84" Content="Reload" Style="{StaticResource SecondaryButtonStyle}"
-                        Height="34" Padding="14,0" Click="Reload_Click"/>
+                        Height="34" Padding="0" Click="Reload_Click"/>
                 <Button DockPanel.Dock="Right" Width="84" Content="Add Type" Style="{StaticResource PrimaryButtonStyle}"
-                        Height="34" Padding="14,0" Margin="0,0,4,0" Click="Add_Click"/>
+                        Height="34" Padding="0" Margin="0,0,4,0" Click="Add_Click"/>
                 <StackPanel>
-                    <TextBlock Text="Supplemental Device Types" FontSize="18" FontWeight="SemiBold"
+                    <TextBlock Text="Serialized Device Types" FontSize="18" FontWeight="SemiBold"
                                Foreground="{DynamicResource TextPrimary}"/>
                     <TextBlock Text="Standard names for technician-added serialized equipment. Deactivate used types instead of deleting them."
                                Margin="0,4,12,0" TextWrapping="Wrap" Foreground="{DynamicResource TextSecondary}"/>
@@ -26,44 +26,81 @@
                     <CheckBox x:Name="ActiveBox" Content="Active (available for new devices)"
                               IsChecked="True" Margin="0,10,0,0" Foreground="{DynamicResource TextPrimary}"/>
                     <StackPanel Orientation="Horizontal" HorizontalAlignment="Right" Margin="0,12,0,0">
-                        <Button Content="Cancel" Style="{StaticResource SecondaryButtonStyle}" Height="34"
-                                Padding="14,0" Margin="0,0,4,0" Click="Cancel_Click"/>
-                        <Button Content="Save" Style="{StaticResource PrimaryButtonStyle}" Height="34"
-                                Padding="14,0" Click="Save_Click"/>
+                        <Button Width="84" Content="Cancel" Style="{StaticResource SecondaryButtonStyle}" Height="34"
+                                Padding="0" Margin="0,0,4,0" Click="Cancel_Click"/>
+                        <Button Width="84" Content="Save" Style="{StaticResource PrimaryButtonStyle}" Height="34"
+                                Padding="0" Click="Save_Click"/>
                     </StackPanel>
                 </StackPanel>
             </Border>
-            <DataGrid x:Name="TypesGrid" Height="230" Margin="0,12,0,0"
-                      AutoGenerateColumns="False" IsReadOnly="True" CanUserAddRows="False"
-                      CanUserDeleteRows="False" SelectionMode="Single" SelectionUnit="FullRow"
-                      HeadersVisibility="Column" RowHeaderWidth="0" BorderThickness="0"
-                      Background="{DynamicResource CardBackground}" Foreground="{DynamicResource TextPrimary}"
-                      GridLinesVisibility="None" SelectionChanged="TypesGrid_SelectionChanged">
+            <Border Margin="0,8,0,0"
+                Style="{StaticResource Card}"
+                Padding="8"
+                ClipToBounds="False">
+            <DataGrid x:Name="TypesGrid"
+                      Height="230"
+                      AutoGenerateColumns="False"
+                      CanUserAddRows="False"
+                      CanUserDeleteRows="False"
+                      CanUserReorderColumns="False"
+                      CanUserResizeRows="False"
+                      IsReadOnly="True"
+                      SelectionMode="Single"
+                      SelectionUnit="FullRow"
+                      RowHeaderWidth="0"
+                      BorderThickness="0"
+                      Background="{DynamicResource CardBackground}"
+                      GridLinesVisibility="None"
+                      HeadersVisibility="Column"
+                      ScrollViewer.HorizontalScrollBarVisibility="Disabled"
+                      ScrollViewer.VerticalScrollBarVisibility="Auto"
+                      SelectionChanged="DeviceTypesDataGrid_SelectionChanged">
+
                 <DataGrid.Resources>
-                    <Style TargetType="DataGridColumnHeader">
+                    <Style TargetType="{x:Type DataGridColumnHeader}">
                         <Setter Property="Background" Value="{DynamicResource TabBgHover}"/>
                         <Setter Property="Foreground" Value="{DynamicResource TextPrimary}"/>
-                        <Setter Property="Padding" Value="12,6"/>
+                        <Setter Property="FontWeight" Value="SemiBold"/>
+                        <Setter Property="FontSize" Value="13"/>
+                        <Setter Property="Height" Value="32"/>
+                        <Setter Property="Padding" Value="12,0"/>
+                        <Setter Property="HorizontalContentAlignment" Value="Left"/>
+                        <Setter Property="VerticalContentAlignment" Value="Center"/>
+                        <Setter Property="BorderBrush" Value="{DynamicResource DataGridHeaderBorder}"/>
+                        <Setter Property="BorderThickness" Value="0,0,0,1"/>
                     </Style>
-                    <Style TargetType="DataGridRow">
+
+                    <Style TargetType="{x:Type DataGridRow}">
                         <Setter Property="Background" Value="{DynamicResource CardBackground}"/>
                         <Setter Property="Foreground" Value="{DynamicResource TextPrimary}"/>
-                        <Setter Property="MinHeight" Value="32"/>
+                        <Setter Property="FontSize" Value="13"/>
+                        <Setter Property="MinHeight" Value="34"/>
+                        <Setter Property="BorderThickness" Value="0"/>
+                        <Setter Property="FocusVisualStyle" Value="{x:Null}"/>
+
                         <Style.Triggers>
                             <Trigger Property="IsMouseOver" Value="True">
                                 <Setter Property="Background" Value="{DynamicResource TileFillHover}"/>
                             </Trigger>
+
                             <Trigger Property="IsSelected" Value="True">
                                 <Setter Property="Background" Value="{DynamicResource TileFillPressed}"/>
+                                <Setter Property="Foreground" Value="{DynamicResource TextPrimary}"/>
                             </Trigger>
                         </Style.Triggers>
                     </Style>
-                    <Style TargetType="DataGridCell">
+
+                    <Style TargetType="{x:Type DataGridCell}">
                         <Setter Property="Background" Value="Transparent"/>
                         <Setter Property="Foreground" Value="{DynamicResource TextPrimary}"/>
-                        <Setter Property="Padding" Value="12,4"/>
                         <Setter Property="BorderBrush" Value="{DynamicResource SurfaceBorder}"/>
                         <Setter Property="BorderThickness" Value="0,0,0,1"/>
+                        <Setter Property="Padding" Value="12,6"/>
+                        <Setter Property="FontSize" Value="13"/>
+                        <Setter Property="VerticalContentAlignment" Value="Center"/>
+                        <Setter Property="FocusVisualStyle" Value="{x:Null}"/>
+                        <Setter Property="IsTabStop" Value="False"/>
+
                         <Style.Triggers>
                             <Trigger Property="IsSelected" Value="True">
                                 <Setter Property="Background" Value="Transparent"/>
@@ -71,19 +108,48 @@
                             </Trigger>
                         </Style.Triggers>
                     </Style>
+
+                    <Style x:Key="DeviceTypeGridTextStyle"
+                           TargetType="{x:Type TextBlock}">
+                        <Setter Property="Foreground" Value="{DynamicResource TextPrimary}"/>
+                        <Setter Property="FontSize" Value="13"/>
+                        <Setter Property="VerticalAlignment" Value="Center"/>
+                        <Setter Property="TextTrimming" Value="CharacterEllipsis"/>
+                        <Setter Property="TextWrapping" Value="NoWrap"/>
+                    </Style>
                 </DataGrid.Resources>
+
                 <DataGrid.Columns>
-                    <DataGridTextColumn Header="Device Name" Binding="{Binding DisplayName}" Width="*"/>
-                    <DataGridTextColumn Header="Installed" Binding="{Binding InstalledCount}" Width="100"/>
-                    <DataGridCheckBoxColumn Header="Active" Binding="{Binding IsActive}" Width="90"/>
-                    <DataGridCheckBoxColumn Header="Ever Used" Binding="{Binding HasBeenUsed}" Width="100"/>
+                    <DataGridTextColumn Header="ID" Width="64" Binding="{Binding Id}"
+                                        ElementStyle="{StaticResource DeviceTypeGridTextStyle}"/>
+                    <DataGridTextColumn Header="Device Type" Width="*" Binding="{Binding DisplayName}"
+                                        ElementStyle="{StaticResource DeviceTypeGridTextStyle}"/>
+                    <DataGridTextColumn Header="Installed" Width="100" Binding="{Binding InstalledCount}"
+                                        ElementStyle="{StaticResource DeviceTypeGridTextStyle}"/>
+                    <DataGridTemplateColumn Header="Active" Width="86">
+                        <DataGridTemplateColumn.CellTemplate>
+                            <DataTemplate>
+                                <CheckBox IsChecked="{Binding IsActive, Mode=OneWay}" IsHitTestVisible="False"
+                                          Focusable="False" HorizontalAlignment="Left" VerticalAlignment="Center"/>
+                            </DataTemplate>
+                        </DataGridTemplateColumn.CellTemplate>
+                    </DataGridTemplateColumn>
+                    <DataGridTemplateColumn Header="Ever Used" Width="100">
+                        <DataGridTemplateColumn.CellTemplate>
+                            <DataTemplate>
+                                <CheckBox IsChecked="{Binding HasBeenUsed, Mode=OneWay}" IsHitTestVisible="False"
+                                          Focusable="False" HorizontalAlignment="Left" VerticalAlignment="Center"/>
+                            </DataTemplate>
+                        </DataGridTemplateColumn.CellTemplate>
+                    </DataGridTemplateColumn>
                 </DataGrid.Columns>
             </DataGrid>
+        </Border>
             <StackPanel Orientation="Horizontal" HorizontalAlignment="Right" Margin="0,8,0,0">
                 <Button x:Name="EditButton" Width="84" Content="Edit" IsEnabled="False" Style="{StaticResource SecondaryButtonStyle}"
-                        Height="34" Padding="14,0" Margin="0,0,4,0" Click="Edit_Click"/>
+                        Height="34" Padding="0" Margin="0,0,4,0" Click="Edit_Click"/>
                 <Button x:Name="DeleteButton" Width="84" Content="Delete" ToolTip="Permanently delete an unused device type" IsEnabled="False"
-                        Style="{StaticResource SecondaryButtonStyle}" Height="34" Padding="14,0" Click="Delete_Click"/>
+                        Style="{StaticResource DangerButtonStyle}" Height="34" Padding="0" Click="Delete_Click"/>
             </StackPanel>
             <TextBlock x:Name="StatusText" Text="Ready." Foreground="{DynamicResource TextSecondary}"
                        FontSize="12" TextWrapping="Wrap" Margin="0,8,0,0"/>
