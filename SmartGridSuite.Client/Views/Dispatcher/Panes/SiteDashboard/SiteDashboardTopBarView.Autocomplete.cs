@@ -147,11 +147,18 @@ namespace SmartGridSuite.Client.Views.Dispatcher.Panes.SiteDashboard
                 text.Inlines.Add(new Run(item.SiteId.Substring(match.Length)) { FontWeight = FontWeights.SemiBold });
                 if (!string.IsNullOrWhiteSpace(item.SiteType))
                     text.Inlines.Add(new Run("  |  " + item.SiteType));
+                var formalName = item.TowerId.HasValue ? item.TowerFormalName : "";
+                if (!string.IsNullOrWhiteSpace(formalName) &&
+                    !string.Equals(formalName, item.SiteId, StringComparison.OrdinalIgnoreCase))
+                    text.Inlines.Add(new Run("  |  " + formalName));
+                else
+                    formalName = "";
                 if (!string.IsNullOrWhiteSpace(item.Address))
                     text.Inlines.Add(new Run("  |  " + item.Address));
 
                 var row = new ListBoxItem { Content = text, Tag = item,
-                    ToolTip = item.SiteId + "  |  " + item.SiteType + "  |  " + item.Address };
+                    ToolTip = string.Join("  |  ", new[] { item.SiteId, item.SiteType, formalName, item.Address }
+                        .Where(value => !string.IsNullOrWhiteSpace(value))) };
                 list.Items.Add(row);
                 if (selected != null && selected.SiteId == item.SiteId && selected.TowerId == item.TowerId)
                     list.SelectedItem = row;
