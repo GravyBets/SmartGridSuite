@@ -39,11 +39,19 @@ namespace SmartGridSuite.Contracts.Tickets
          */
         public List<SubmitTicketWriteUpTechnician> SelectedTechnicians { get; set; } = new();
 
+        public List<SupplementalEquipmentInstallationRequest> SupplementalEquipmentInstallations { get; set; } = new();
         public List<SupplementalEquipmentSwapRequest> SupplementalEquipmentSwaps { get; set; } = new();
 
         public bool EquipmentWasSwapped { get; set; }
 
         public bool IpAddressWasChanged { get; set; }
+    }
+
+    public sealed class SupplementalEquipmentInstallationRequest
+    {
+        public System.Guid ClientRequestId { get; set; }
+        public long DeviceTypeId { get; set; }
+        public string SerialNumber { get; set; } = "";
     }
 
     public sealed class SupplementalEquipmentSwapRequest
