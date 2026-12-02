@@ -542,11 +542,8 @@ namespace SmartGridSuite.Client.Views.Dispatcher.Panes
                  * Clear the submitted write-up from both the saved dashboard session
                  * and the currently visible TextBox.
                  */
-                session.WriteUpText =
-                    string.Empty;
-
-                session.WriteUpText =
-                    string.Empty;
+                session.WriteUpText = string.Empty;
+                session.EquipmentReplacementEntries.Clear();
 
                 /*
                  * The submitted flags and Refer To destinations belong only to this
@@ -562,6 +559,7 @@ namespace SmartGridSuite.Client.Views.Dispatcher.Panes
                         string.Empty;
 
                     WorkspaceView.ClearWriteUpWorkflowSelections();
+                    WorkspaceView.ClearSubmittedEquipmentReplacements();
                 }
 
                 /*
