@@ -5892,6 +5892,15 @@ namespace SmartGridSuite.Api.Controllers
                     "The write-up was not submitted.");
             }
 
+            var supplementalSwaps = req.SupplementalEquipmentSwaps ?? new List<SupplementalEquipmentSwapRequest>();
+            if (supplementalSwaps.Count > 15 ||
+                supplementalSwaps.Any(x => x == null || x.DeviceId <= 0 || x.ExpectedVersion <= 0 ||
+                    string.IsNullOrWhiteSpace(x.FoundSerial) || x.FoundSerial.Trim().Length > 255 ||
+                    string.IsNullOrWhiteSpace(x.LeftSerial) || x.LeftSerial.Trim().Length > 255 ||
+                    string.Equals(x.FoundSerial.Trim(), x.LeftSerial.Trim(), StringComparison.Ordinal)) ||
+                supplementalSwaps.Select(x => x.DeviceId).Distinct().Count() != supplementalSwaps.Count)
+                return BadRequest("Supplemental equipment replacements require unique devices and different, non-empty found and left serial numbers.");
+
             var finalWriteUp = (req.FinalWriteUpText ?? string.Empty).Trim();
 
             if (string.IsNullOrWhiteSpace(finalWriteUp))
@@ -6192,6 +6201,38 @@ namespace SmartGridSuite.Api.Controllers
                         automaticDbCorrectionReason,
                         ct);
 
+                // Supplemental equipment is owned by SGS. Persist the new serials and
+                // history inside the SAME transaction as this write-up. Stock-only
+                // entries are intentionally never included in this structured list.
+                foreach (var swap in supplementalSwaps.OrderBy(x => x.DeviceId))
+                {
+                    var device = await _db.SupplementalSiteEquipment.Include(x => x.DeviceType)
+                        .SingleOrDefaultAsync(x => x.Id == swap.DeviceId, ct);
+                    if (device == null || !device.IsActive ||
+                        !string.Equals(device.SiteId, req.Site.Trim(), StringComparison.OrdinalIgnoreCase) ||
+                        device.Version != swap.ExpectedVersion ||
+                        !string.Equals(device.SerialNumber, swap.FoundSerial.Trim(), StringComparison.Ordinal))
+                    {
+                        await transaction.RollbackAsync(ct);
+                        return Conflict("A serialized device changed, was removed, or belongs to another site. The write-up was not submitted. Refresh the site and verify the equipment before retrying.");
+                    }
+
+                    var oldSerial = device.SerialNumber;
+                    var actor = TrimForColumn(submittedWork.SubmittedByEmployeeId, 100) ?? "Unknown";
+                    device.SerialNumber = swap.LeftSerial.Trim();
+                    device.Version++;
+                    device.UpdatedAtUtc = DateTime.UtcNow;
+                    device.UpdatedBy = actor;
+                    _db.SupplementalEquipmentHistory.Add(new SupplementalEquipmentHistoryEntity
+                    {
+                        DeviceId = device.Id, EventType = "Swapped",
+                        DeviceNameSnapshot = device.DeviceType.DisplayName,
+                        OldSerialNumber = oldSerial, NewSerialNumber = device.SerialNumber,
+                        TicketId = entity.Id, WriteUpId = writeUpSubmissionId,
+                        ChangedAtUtc = device.UpdatedAtUtc, ChangedBy = actor
+                    });
+                }
+
                 if (!topChangeStillPending)
                     await CompleteActiveDailyAssignmentForWriteUpAsync(
                     entity.Id,
@@ -6213,6 +6254,12 @@ namespace SmartGridSuite.Api.Controllers
                 return Ok(new UpdateTicketResponse(entity.Id));
             }
             
+            catch (DbUpdateConcurrencyException ex) when
+                (ex.Entries.Any(x => x.Entity is SupplementalSiteEquipmentEntity))
+            {
+                await transaction.RollbackAsync(ct);
+                return Conflict("A serialized device changed during submission. No write-up or serial change was committed. Refresh the site and verify equipment before retrying.");
+            }
             catch (DbUpdateException ex)
                 when (IsDuplicateClientSubmissionIdException(ex))
             {
