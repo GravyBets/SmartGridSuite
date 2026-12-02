@@ -54,7 +54,7 @@
                       HeadersVisibility="Column"
                       ScrollViewer.HorizontalScrollBarVisibility="Disabled"
                       ScrollViewer.VerticalScrollBarVisibility="Auto"
-                      SelectionChanged="DeviceTypesDataGrid_SelectionChanged">
+                      SelectionChanged="TypesGrid_SelectionChanged">
 
                 <DataGrid.Resources>
                     <Style TargetType="{x:Type DataGridColumnHeader}">
