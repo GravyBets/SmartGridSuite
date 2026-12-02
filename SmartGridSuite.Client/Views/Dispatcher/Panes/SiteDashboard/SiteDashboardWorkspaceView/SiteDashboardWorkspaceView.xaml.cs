@@ -309,6 +309,7 @@ namespace SmartGridSuite.Client.Views.Dispatcher.Panes.SiteDashboard
 
         public void Reset()
         {
+            SetSupplementalEquipmentSite(null);
             /*
              * Reset only detaches the shared Workspace UI from the previous
              * site's Tower state.
