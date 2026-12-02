@@ -34,6 +34,7 @@ namespace SmartGridSuite.Client.Views.Dispatcher.Panes.SiteDashboard
                 entries.Add(new EquipmentReplacementSessionEntry
                 {
                     BadFromStock = entry.BadFromStock,
+                    StockFromSwap = rowTag.StockFromSwap,
                     SlotLabel = rowTag.Label,
                     UsesCommunicationDeviceTypePicker = rowTag.UsesCommunicationDeviceTypePicker,
                     ReplacementKey = rowTag.ReplacementKey ?? string.Empty,
@@ -65,7 +66,7 @@ namespace SmartGridSuite.Client.Views.Dispatcher.Panes.SiteDashboard
                 var replacementKey = entry.ReplacementKey;
 
                 // Fallback for entries saved before ReplacementKey existed.
-                if (string.IsNullOrWhiteSpace(replacementKey) &&
+                if (!entry.BadFromStock && string.IsNullOrWhiteSpace(replacementKey) &&
                     !string.IsNullOrWhiteSpace(entry.SlotLabel))
                 {
                     replacementKey = BuildReplacementEntryKey(entry.SlotLabel, entry.OldSerial);
@@ -80,10 +81,12 @@ namespace SmartGridSuite.Client.Views.Dispatcher.Panes.SiteDashboard
                 AddReplacementEntryRow(
                     label: entry.SlotLabel,
                     oldSerial: entry.OldSerial,
-                    allowCustomLabel: true,
+                    allowCustomLabel: !entry.StockFromSwap,
                     usesCommunicationDeviceTypePicker: entry.UsesCommunicationDeviceTypePicker,
                     replacementKey: string.IsNullOrWhiteSpace(replacementKey) ? null : replacementKey,
-                    badFromStock: entry.BadFromStock);
+                    badFromStock: entry.BadFromStock,
+                    stockFromSwap: entry.StockFromSwap,
+                    initialNewSerial: entry.NewSerial);
 
                 if (ReplacementEntriesPanel.Children.Count == 0)
                     continue;
