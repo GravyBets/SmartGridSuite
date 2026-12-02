@@ -34,6 +34,8 @@ namespace SmartGridSuite.Client.Views.Dispatcher.Panes.SiteDashboard
             public string Label { get; set; } = string.Empty;
             public string OldSerial { get; set; } = string.Empty;
             public string ReplacementKey { get; set; } = string.Empty;
+            public long? SupplementalDeviceId { get; set; }
+            public int SupplementalDeviceVersion { get; set; }
             public bool UsesCommunicationDeviceTypePicker { get; set; }
         }
 
@@ -41,6 +43,8 @@ namespace SmartGridSuite.Client.Views.Dispatcher.Panes.SiteDashboard
         {
             public bool BadFromStock { get; set; }
             public bool StockFromSwap { get; set; }
+            public long? SupplementalDeviceId { get; set; }
+            public int SupplementalDeviceVersion { get; set; }
             public string Label { get; set; } = string.Empty;
             public bool UsesCommunicationDeviceTypePicker { get; set; }
             public string? ReplacementKey { get; set; }
@@ -276,10 +280,9 @@ namespace SmartGridSuite.Client.Views.Dispatcher.Panes.SiteDashboard
                 MinWidth = 82,
                 Padding = new Thickness(10, 0, 10, 0),
                 VerticalAlignment = VerticalAlignment.Center,
-                IsEnabled = !replacementAlreadyAdded && supplementalDevice == null,
-                ToolTip = supplementalDevice != null
-                    ? "Supplemental device swaps require the upcoming write-up integration."
-                    : replacementAlreadyAdded
+                IsEnabled = !replacementAlreadyAdded &&
+                    (supplementalDevice == null || (CanModifySupplemental && !_supplementalMutating && !_supplementalLoading)),
+                ToolTip = replacementAlreadyAdded
                     ? "A replacement entry already exists for this device."
                     : "Create replacement entry",
                 Tag = new SerializedDeviceInfo
@@ -287,6 +290,8 @@ namespace SmartGridSuite.Client.Views.Dispatcher.Panes.SiteDashboard
                     Label = swapLabel,
                     OldSerial = oldSerial,
                     ReplacementKey = replacementKey,
+                    SupplementalDeviceId = supplementalDevice?.Id,
+                    SupplementalDeviceVersion = supplementalDevice?.Version ?? 0,
                     UsesCommunicationDeviceTypePicker = usesCommunicationDeviceTypePicker
                 }
             };
@@ -459,7 +464,8 @@ namespace SmartGridSuite.Client.Views.Dispatcher.Panes.SiteDashboard
 
         private void AddReplacementEntryRow(string? label = null, string? oldSerial = null, bool allowCustomLabel = true, bool usesCommunicationDeviceTypePicker = false,
             string? replacementKey = null, bool badFromStock = false,
-            bool stockFromSwap = false, string? initialNewSerial = null)
+            bool stockFromSwap = false, string? initialNewSerial = null,
+            long? supplementalDeviceId = null, int supplementalDeviceVersion = 0)
         {
             if (ReplacementEntriesPanel is null)
                 return;
@@ -484,6 +490,8 @@ namespace SmartGridSuite.Client.Views.Dispatcher.Panes.SiteDashboard
             {
                 Label = cleanLabel,
                 StockFromSwap = stockFromSwap,
+                SupplementalDeviceId = supplementalDeviceId,
+                SupplementalDeviceVersion = supplementalDeviceVersion,
                 UsesCommunicationDeviceTypePicker = usesCommunicationDeviceTypePicker,
                 ReplacementKey = replacementKey
             };
@@ -653,7 +661,7 @@ namespace SmartGridSuite.Client.Views.Dispatcher.Panes.SiteDashboard
                 : CreateReplacementField(
                     "Equipment Type",
                     cleanLabel,
-                    isReadOnly: !allowCustomLabel,
+                    isReadOnly: !allowCustomLabel || supplementalDeviceId.HasValue,
                     fieldKey: "ReplacementItem",
                     watermark: "Equipment Type");
 
@@ -662,7 +670,7 @@ namespace SmartGridSuite.Client.Views.Dispatcher.Panes.SiteDashboard
             var oldSerialField = CreateReplacementField(
                 "Found Serial #",
                 cleanOldSerial,
-                isReadOnly: false,
+                isReadOnly: supplementalDeviceId.HasValue,
                 fieldKey: "ReplacementOldSerial",
                 watermark: "Found Serial #",
                 labelToolTip: "Leave blank if not applicable.");
@@ -783,7 +791,9 @@ namespace SmartGridSuite.Client.Views.Dispatcher.Panes.SiteDashboard
                     var originalIndex = ReplacementEntriesPanel.Children.IndexOf(outerBorder);
                     var originalCount = ReplacementEntriesPanel.Children.Count;
                     AddReplacementEntryRow(label: entry.Item, allowCustomLabel: false,
-                        badFromStock: true, stockFromSwap: true, initialNewSerial: serialBox.Text);
+                        badFromStock: true, stockFromSwap: true, initialNewSerial: serialBox.Text,
+                        supplementalDeviceId: rowTag.SupplementalDeviceId,
+                        supplementalDeviceVersion: rowTag.SupplementalDeviceVersion);
                     if (ReplacementEntriesPanel.Children.Count != originalCount + 1)
                         return;
 
@@ -1013,7 +1023,9 @@ namespace SmartGridSuite.Client.Views.Dispatcher.Panes.SiteDashboard
                 oldSerial: info.OldSerial,
                 allowCustomLabel: false,
                 usesCommunicationDeviceTypePicker: info.UsesCommunicationDeviceTypePicker,
-                replacementKey: replacementKey);
+                replacementKey: replacementKey,
+                supplementalDeviceId: info.SupplementalDeviceId,
+                supplementalDeviceVersion: info.SupplementalDeviceVersion);
         }
 
         private void AddReplacementEntryButton_Click(object sender, RoutedEventArgs e)
@@ -1206,6 +1218,19 @@ namespace SmartGridSuite.Client.Views.Dispatcher.Panes.SiteDashboard
 
                 if (rowBorder.Tag is not ReplacementEntryRowTag rowTag)
                     continue;
+
+                if (rowTag.SupplementalDeviceId.HasValue && !rowTag.BadFromStock)
+                {
+                    var replacement = GetEquipmentReplacementEntry(rowBorder, rowTag);
+                    if (string.IsNullOrWhiteSpace(replacement.NewSerial) ||
+                        replacement.NewSerial.Trim().Length > 255 ||
+                        string.Equals(replacement.NewSerial.Trim(), replacement.OldSerial.Trim(), StringComparison.Ordinal))
+                    {
+                        MessageBox.Show($"Enter a different installed serial number for {rowTag.Label}.",
+                            "Serialized Device Replacement Required", MessageBoxButton.OK, MessageBoxImage.Information);
+                        return false;
+                    }
+                }
 
                 if (rowTag.UsesCommunicationDeviceTypePicker)
                 {
