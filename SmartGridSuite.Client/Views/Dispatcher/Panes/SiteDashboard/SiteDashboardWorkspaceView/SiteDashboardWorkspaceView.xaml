@@ -1853,7 +1853,7 @@
                                             <TextBlock Text="Device Type" FontSize="11" FontWeight="SemiBold"
                                                        Foreground="{DynamicResource TextSecondary}"/>
                                             <ComboBox x:Name="NewSerializedDeviceType" Margin="0,4,0,8"
-                                                      Style="{StaticResource ModernComboBoxStyle}"
+                                                      Style="{StaticResource ModernComboBox}"
                                                       DisplayMemberPath="DisplayName" Height="30"
                                                       HorizontalAlignment="Stretch" Width="Auto" IsEditable="False"/>
                                             <TextBlock Text="Serial Number" FontSize="11" FontWeight="SemiBold"
