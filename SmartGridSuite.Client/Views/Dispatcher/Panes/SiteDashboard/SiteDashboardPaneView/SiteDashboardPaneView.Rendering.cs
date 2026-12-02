@@ -257,6 +257,7 @@ namespace SmartGridSuite.Client.Views.Dispatcher.Panes
 
                 WorkspaceView.EquipmentDashboardKind = session.DashboardKind;
                 WorkspaceView.EquipmentText = session.EquipmentText;
+                WorkspaceView.SetSupplementalEquipmentSite(session.HeaderText);
                 WorkspaceView.SetHistoryRows(session.HistoryRows);
 
                 WorkspaceView.TowerSummaryText = session.TowerSummaryText;
@@ -307,6 +308,8 @@ namespace SmartGridSuite.Client.Views.Dispatcher.Panes
                 WorkspaceView.RefreshEquipmentDisplay();
 
                 WorkspaceView.RestoreEquipmentReplacementSessionEntries(session.EquipmentReplacementEntries);
+                if (string.Equals(session.SelectedWorkspaceTabKey, "Equipment", StringComparison.OrdinalIgnoreCase))
+                    _ = WorkspaceView.RefreshSupplementalEquipmentAsync();
 
                 /*
                  * Check local pending submissions only after the selected dashboard session
