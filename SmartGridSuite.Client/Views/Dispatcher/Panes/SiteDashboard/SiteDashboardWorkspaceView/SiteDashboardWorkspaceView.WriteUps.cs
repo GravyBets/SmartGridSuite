@@ -388,7 +388,7 @@ namespace SmartGridSuite.Client.Views.Dispatcher.Panes.SiteDashboard
                 var entry = GetEquipmentReplacementEntry(rowBorder, rowTag);
 
                 var isCompletelyBlank =
-                    !entry.BadFromStock &&
+                    !entry.IsInstallation && !entry.BadFromStock &&
                     string.IsNullOrWhiteSpace(entry.Item) &&
                     string.IsNullOrWhiteSpace(entry.OldSerial) &&
                     string.IsNullOrWhiteSpace(entry.NewSerial);
@@ -422,6 +422,9 @@ namespace SmartGridSuite.Client.Views.Dispatcher.Panes.SiteDashboard
 
             var newSerial =
                 entry.NewSerial.Trim();
+
+            if (entry.IsInstallation)
+                return $"Installed {item} SN: {newSerial}";
 
             if (entry.BadFromStock)
             {
@@ -461,6 +464,14 @@ namespace SmartGridSuite.Client.Views.Dispatcher.Panes.SiteDashboard
 
         private EquipmentReplacementWriteUpEntry GetEquipmentReplacementEntry(Border rowBorder, ReplacementEntryRowTag rowTag)
         {
+            if (rowTag.InstallationRequestId.HasValue)
+                return new EquipmentReplacementWriteUpEntry
+                {
+                    IsInstallation = true,
+                    Item = (rowTag.InstallationTypePicker?.SelectedItem as SmartGridSuite.Contracts.SiteDashboard.SupplementalEquipmentTypeDto)?.DisplayName ?? "",
+                    NewSerial = rowTag.InstallationSerialBox?.Text?.Trim() ?? ""
+                };
+
             var item = rowTag.UsesCommunicationDeviceTypePicker
                 ? GetTaggedComboBoxValue(rowBorder, "ReplacementDeviceType")
                 : GetTaggedTextBoxValue(rowBorder, "ReplacementItem");
