@@ -110,6 +110,7 @@ namespace SmartGridSuite.Client.Views.Dispatcher.Panes
             ApplyAccessMode();
             _api = api;
             _ticketsApi = new TicketsApi(_api);
+            WorkspaceView.ConfigureSupplementalEquipment(_api, GetWindowsEmployeeId);
 
             TopBarView.SearchIndexProvider = _api.GetSiteSearchIndexAsync;
             TopBarView.LoadRequested += TopBarView_LoadRequested;
