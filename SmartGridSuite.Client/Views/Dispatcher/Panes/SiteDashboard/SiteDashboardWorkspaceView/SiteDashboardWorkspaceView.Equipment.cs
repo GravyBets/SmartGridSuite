@@ -42,6 +42,7 @@ namespace SmartGridSuite.Client.Views.Dispatcher.Panes.SiteDashboard
         private sealed class ReplacementEntryRowTag
         {
             public Guid? InstallationRequestId { get; set; }
+            public bool StandaloneUnconfirmed { get; set; }
             public ComboBox? InstallationTypePicker { get; set; }
             public TextBox? InstallationSerialBox { get; set; }
             public bool BadFromStock { get; set; }
@@ -1241,6 +1242,11 @@ namespace SmartGridSuite.Client.Views.Dispatcher.Panes.SiteDashboard
 
                 if (rowTag.InstallationRequestId.HasValue)
                 {
+                    if (rowTag.StandaloneUnconfirmed || _supplementalMutating)
+                    {
+                        MessageBox.Show("Confirm the standalone device save before submitting this write-up.", "Device Save Pending", MessageBoxButton.OK, MessageBoxImage.Information);
+                        return false;
+                    }
                     if (rowTag.InstallationTypePicker?.SelectedItem is not SupplementalEquipmentTypeDto type || !type.IsActive ||
                         string.IsNullOrWhiteSpace(rowTag.InstallationSerialBox?.Text) ||
                         rowTag.InstallationSerialBox.Text.Trim().Length > 255)
