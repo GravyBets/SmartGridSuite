@@ -129,7 +129,15 @@ namespace SmartGridSuite.Client.Views.Dispatcher.Panes
 
             var replacementEntries = WorkspaceView.GetEquipmentReplacementSessionEntries();
             // SGS-owned serials do not require a Parent DB correction task.
-            var equipmentWasSwapped = replacementEntries.Any(x => !x.SupplementalDeviceId.HasValue);
+            var equipmentWasSwapped = replacementEntries.Any(x => !x.SupplementalDeviceId.HasValue && !x.InstallationRequestId.HasValue);
+            var supplementalEquipmentInstallations = replacementEntries
+                .Where(x => x.InstallationRequestId.HasValue)
+                .Select(x => new SupplementalEquipmentInstallationRequest
+                {
+                    ClientRequestId = x.InstallationRequestId!.Value,
+                    DeviceTypeId = x.InstallationTypeId ?? 0,
+                    SerialNumber = x.NewSerial
+                }).ToList();
             var supplementalEquipmentSwaps = replacementEntries
                 .Where(x => x.SupplementalDeviceId.HasValue && !x.BadFromStock)
                 .Select(x => new SupplementalEquipmentSwapRequest
@@ -251,6 +259,7 @@ namespace SmartGridSuite.Client.Views.Dispatcher.Panes
                     equipmentWasSwapped =
                         pendingDraft.EquipmentWasSwapped;
                     supplementalEquipmentSwaps = pendingDraft.SupplementalEquipmentSwaps ?? new List<SupplementalEquipmentSwapRequest>();
+                    supplementalEquipmentInstallations = pendingDraft.SupplementalEquipmentInstallations ?? new List<SupplementalEquipmentInstallationRequest>();
 
                     ipAddressWasChanged =
                         pendingDraft.IpAddressWasChanged;
@@ -503,7 +512,8 @@ namespace SmartGridSuite.Client.Views.Dispatcher.Panes
                     equipmentWasSwapped: equipmentWasSwapped,
                     ipAddressWasChanged: ipAddressWasChanged,
                     ct: CancellationToken.None,
-                    supplementalEquipmentSwaps: supplementalEquipmentSwaps);
+                    supplementalEquipmentSwaps: supplementalEquipmentSwaps,
+                    supplementalEquipmentInstallations: supplementalEquipmentInstallations);
 
                 /*
                  * The API has now committed the write-up and changed the ticket
@@ -665,7 +675,8 @@ namespace SmartGridSuite.Client.Views.Dispatcher.Panes
                             clientSubmissionId,
                             equipmentWasSwapped,
                             ipAddressWasChanged,
-                            supplementalEquipmentSwaps);
+                            supplementalEquipmentSwaps,
+                            supplementalEquipmentInstallations);
 
                     if (savedLocally)
                     {
@@ -759,7 +770,8 @@ namespace SmartGridSuite.Client.Views.Dispatcher.Panes
             Guid clientSubmissionId,
             bool equipmentWasSwapped,
             bool ipAddressWasChanged,
-            List<SupplementalEquipmentSwapRequest> supplementalEquipmentSwaps)
+            List<SupplementalEquipmentSwapRequest> supplementalEquipmentSwaps,
+            List<SupplementalEquipmentInstallationRequest> supplementalEquipmentInstallations)
         {
             try
             {
@@ -827,6 +839,7 @@ namespace SmartGridSuite.Client.Views.Dispatcher.Panes
                         Array.Empty<SubmitTicketWriteUpTechnician>());
 
                 draft.SupplementalEquipmentSwaps = supplementalEquipmentSwaps;
+                draft.SupplementalEquipmentInstallations = supplementalEquipmentInstallations;
                 draft.EquipmentWasSwapped =
                     equipmentWasSwapped;
 
