@@ -28,7 +28,7 @@
             </Border>
 
         <TabControl x:Name="GeneralSettingsTabs" Grid.Row="1"
-                    Background="Transparent" BorderThickness="0" Padding="0"
+                    Style="{StaticResource WorkspaceTabControlStyle}"
                     HorizontalContentAlignment="Stretch" VerticalContentAlignment="Stretch">
             <TabControl.Template>
                 <ControlTemplate TargetType="TabControl">
@@ -37,16 +37,17 @@
                             <RowDefinition Height="Auto"/>
                             <RowDefinition Height="*"/>
                         </Grid.RowDefinitions>
-                        <TabPanel Grid.Row="0" IsItemsHost="True" Margin="0,0,0,0"/>
+                        <TabPanel Grid.Row="0" IsItemsHost="True" Margin="16,0,0,0"
+                                  HorizontalAlignment="Left" Panel.ZIndex="2"/>
                         <ContentPresenter Grid.Row="1" ContentSource="SelectedContent"
                                           HorizontalAlignment="Stretch" VerticalAlignment="Stretch"/>
                     </Grid>
                 </ControlTemplate>
             </TabControl.Template>
-            <TabItem Header="Email" Style="{StaticResource InnerTabItemStyle}" Margin="0,0,4,0">
+            <TabItem Header="Email" Style="{StaticResource WorkspaceTabItemStyle}" Margin="0">
                 <ScrollViewer VerticalScrollBarVisibility="Auto"
                               HorizontalScrollBarVisibility="Disabled">
-                    <StackPanel Margin="0,8,4,4">
+                    <StackPanel Margin="0,0,4,4">
                         <!-- Email Settings -->
                         <Border Style="{StaticResource Card}"
                                 Padding="16"
@@ -281,10 +282,10 @@
                     </StackPanel>
                 </ScrollViewer>
             </TabItem>
-            <TabItem Header="Links" Style="{StaticResource InnerTabItemStyle}" Margin="0,0,4,0">
+            <TabItem Header="Links" Style="{StaticResource WorkspaceTabItemStyle}">
                 <ScrollViewer VerticalScrollBarVisibility="Auto"
                               HorizontalScrollBarVisibility="Disabled">
-                    <StackPanel Margin="0,8,4,4">
+                    <StackPanel Margin="0,0,4,4">
                         <!-- External Links -->
                         <Border Style="{StaticResource Card}"
                                 Padding="16"
@@ -442,10 +443,10 @@
                     </StackPanel>
                 </ScrollViewer>
             </TabItem>
-            <TabItem Header="Pri/Sec Comm Types" Style="{StaticResource InnerTabItemStyle}" Margin="0,0,4,0">
+            <TabItem Header="Pri/Sec Comm Types" Style="{StaticResource WorkspaceTabItemStyle}">
                 <ScrollViewer VerticalScrollBarVisibility="Auto"
                               HorizontalScrollBarVisibility="Disabled">
-                    <StackPanel Margin="0,8,4,4">
+                    <StackPanel Margin="0,0,4,4">
                         <!-- Communication Device Types -->
                         <Border Style="{StaticResource Card}"
                                 Padding="16">
@@ -755,10 +756,10 @@
                     </StackPanel>
                 </ScrollViewer>
             </TabItem>
-            <TabItem Header="Site Device Types" Style="{StaticResource InnerTabItemStyle}" Margin="0,0,4,0">
+            <TabItem Header="Site Device Types" Style="{StaticResource WorkspaceTabItemStyle}">
                 <ScrollViewer VerticalScrollBarVisibility="Auto"
                               HorizontalScrollBarVisibility="Disabled">
-                    <StackPanel Margin="0,8,4,4">
+                    <StackPanel Margin="0,0,4,4">
                         <local:SupplementalDeviceTypesAdminView x:Name="SupplementalDeviceTypesView"/>
                     </StackPanel>
                 </ScrollViewer>
