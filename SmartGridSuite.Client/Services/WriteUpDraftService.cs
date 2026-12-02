@@ -395,6 +395,8 @@ namespace SmartGridSuite.Client.Services
 
         public List<SubmitTicketWriteUpTechnician> SelectedTechnicians { get; set; } = new();
 
+        public List<SupplementalEquipmentSwapRequest> SupplementalEquipmentSwaps { get; set; } = new();
+
         public bool EquipmentWasSwapped { get; set; }
 
         public bool IpAddressWasChanged { get; set; }
