@@ -35,6 +35,8 @@ namespace SmartGridSuite.Client.Views.Dispatcher.Panes.SiteDashboard
                 {
                     BadFromStock = entry.BadFromStock,
                     StockFromSwap = rowTag.StockFromSwap,
+                    SupplementalDeviceId = rowTag.SupplementalDeviceId,
+                    SupplementalDeviceVersion = rowTag.SupplementalDeviceVersion,
                     SlotLabel = rowTag.Label,
                     UsesCommunicationDeviceTypePicker = rowTag.UsesCommunicationDeviceTypePicker,
                     ReplacementKey = rowTag.ReplacementKey ?? string.Empty,
@@ -86,7 +88,9 @@ namespace SmartGridSuite.Client.Views.Dispatcher.Panes.SiteDashboard
                     replacementKey: string.IsNullOrWhiteSpace(replacementKey) ? null : replacementKey,
                     badFromStock: entry.BadFromStock,
                     stockFromSwap: entry.StockFromSwap,
-                    initialNewSerial: entry.NewSerial);
+                    initialNewSerial: entry.NewSerial,
+                    supplementalDeviceId: entry.SupplementalDeviceId,
+                    supplementalDeviceVersion: entry.SupplementalDeviceVersion);
 
                 if (ReplacementEntriesPanel.Children.Count == 0)
                     continue;
