@@ -119,6 +119,8 @@ namespace SmartGridSuite.Client.Views.Dispatcher.Panes.SiteDashboard
     {
         public bool BadFromStock { get; set; }
         public bool StockFromSwap { get; set; }
+        public long? SupplementalDeviceId { get; set; }
+        public int SupplementalDeviceVersion { get; set; }
         public string SlotLabel { get; set; } = "";
         public bool UsesCommunicationDeviceTypePicker { get; set; }
         public string Item { get; set; } = "";
