@@ -130,9 +130,14 @@ namespace SmartGridSuite.Client.Views.Dispatcher.Panes.SiteDashboard
             }
 
             var matches = _searchIndex
-                .Select(item => (Item: item, Length: MatchLength(item, term)))
-                .Where(x => x.Length > 0)
+                .Select(item => (Item: item, Length: MatchLength(item, term),
+                    FormalMatchIndex: item.TowerId.HasValue
+                        ? (item.TowerFormalName ?? "").IndexOf(term, StringComparison.OrdinalIgnoreCase)
+                        : -1))
+                .Where(x => x.Length > 0 || x.FormalMatchIndex >= 0)
                 .OrderByDescending(x => string.Equals(x.Item.SiteId, term, StringComparison.OrdinalIgnoreCase))
+                .ThenByDescending(x => x.Item.TowerId.HasValue &&
+                    string.Equals(x.Item.TowerFormalName, term, StringComparison.OrdinalIgnoreCase))
                 .ThenBy(x => x.Item.SiteId, StringComparer.OrdinalIgnoreCase)
                 .Take(50);
 
@@ -141,16 +146,32 @@ namespace SmartGridSuite.Client.Views.Dispatcher.Panes.SiteDashboard
                 var item = match.Item;
                 var text = new TextBlock { TextTrimming = TextTrimming.CharacterEllipsis };
                 text.SetResourceReference(TextBlock.ForegroundProperty, "TextPrimary");
-                var prefix = new Run(item.SiteId.Substring(0, match.Length)) { FontWeight = FontWeights.Bold };
-                prefix.SetResourceReference(TextElement.ForegroundProperty, "InputBorderFocus");
-                text.Inlines.Add(prefix);
+                if (match.Length > 0)
+                {
+                    var prefix = new Run(item.SiteId.Substring(0, match.Length)) { FontWeight = FontWeights.Bold };
+                    prefix.SetResourceReference(TextElement.ForegroundProperty, "InputBorderFocus");
+                    text.Inlines.Add(prefix);
+                }
                 text.Inlines.Add(new Run(item.SiteId.Substring(match.Length)) { FontWeight = FontWeights.SemiBold });
                 if (!string.IsNullOrWhiteSpace(item.SiteType))
                     text.Inlines.Add(new Run("  |  " + item.SiteType));
                 var formalName = item.TowerId.HasValue ? item.TowerFormalName : "";
                 if (!string.IsNullOrWhiteSpace(formalName) &&
                     !string.Equals(formalName, item.SiteId, StringComparison.OrdinalIgnoreCase))
-                    text.Inlines.Add(new Run("  |  " + formalName));
+                {
+                    text.Inlines.Add(new Run("  |  "));
+                    if (match.FormalMatchIndex >= 0)
+                    {
+                        var start = match.FormalMatchIndex;
+                        text.Inlines.Add(new Run(formalName.Substring(0, start)));
+                        var nameMatch = new Run(formalName.Substring(start, term.Length)) { FontWeight = FontWeights.Bold };
+                        nameMatch.SetResourceReference(TextElement.ForegroundProperty, "InputBorderFocus");
+                        text.Inlines.Add(nameMatch);
+                        text.Inlines.Add(new Run(formalName.Substring(start + term.Length)));
+                    }
+                    else
+                        text.Inlines.Add(new Run(formalName));
+                }
                 else
                     formalName = "";
                 if (!string.IsNullOrWhiteSpace(item.Address))
