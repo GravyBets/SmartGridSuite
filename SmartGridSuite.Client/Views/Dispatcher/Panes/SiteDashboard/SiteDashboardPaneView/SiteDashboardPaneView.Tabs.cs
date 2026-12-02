@@ -18,6 +18,8 @@ namespace SmartGridSuite.Client.Views.Dispatcher.Panes
             session.SelectedWorkspaceTabKey = string.IsNullOrWhiteSpace(tabKey)
                 ? "TopWriteUp"
                 : tabKey;
+            if (string.Equals(session.SelectedWorkspaceTabKey, "Equipment", StringComparison.OrdinalIgnoreCase))
+                _ = WorkspaceView.RefreshSupplementalEquipmentAsync();
         }
 
         private void TopBarView_AddTabRequested(object? sender, EventArgs e)
