@@ -23,7 +23,7 @@ namespace SmartGridSuite.Client.Views.Dispatcher.Panes.SiteDashboard
                 var entry = GetEquipmentReplacementEntry(rowBorder, rowTag);
 
                 var isBlank =
-                    !entry.BadFromStock &&
+                    !rowTag.InstallationRequestId.HasValue && !entry.BadFromStock &&
                     string.IsNullOrWhiteSpace(entry.Item) &&
                     string.IsNullOrWhiteSpace(entry.OldSerial) &&
                     string.IsNullOrWhiteSpace(entry.NewSerial);
@@ -33,6 +33,10 @@ namespace SmartGridSuite.Client.Views.Dispatcher.Panes.SiteDashboard
 
                 entries.Add(new EquipmentReplacementSessionEntry
                 {
+                    InstallationRequestId = rowTag.InstallationRequestId,
+                    InstallationTypeId = (rowTag.InstallationTypePicker?.SelectedItem as SmartGridSuite.Contracts.SiteDashboard.SupplementalEquipmentTypeDto)?.Id,
+                    InstallationTypes = rowTag.InstallationTypePicker?.ItemsSource?.OfType<SmartGridSuite.Contracts.SiteDashboard.SupplementalEquipmentTypeDto>().ToList() ?? new(),
+                    StandaloneUnconfirmed = rowTag.StandaloneUnconfirmed,
                     BadFromStock = entry.BadFromStock,
                     StockFromSwap = rowTag.StockFromSwap,
                     SupplementalDeviceId = rowTag.SupplementalDeviceId,
@@ -58,6 +62,12 @@ namespace SmartGridSuite.Client.Views.Dispatcher.Panes.SiteDashboard
 
             foreach (var entry in entries)
             {
+                if (entry.InstallationRequestId is Guid installId)
+                {
+                    if (!_confirmedStandaloneInstalls.Contains(installId))
+                        AddPendingInstallationRow(installId, entry.InstallationTypes, entry.InstallationTypeId, entry.NewSerial, focus: false, standaloneUnconfirmed: entry.StandaloneUnconfirmed);
+                    continue;
+                }
                 if (!entry.BadFromStock && string.IsNullOrWhiteSpace(entry.Item) &&
                     string.IsNullOrWhiteSpace(entry.OldSerial) &&
                     string.IsNullOrWhiteSpace(entry.NewSerial))
