@@ -356,7 +356,8 @@ namespace SmartGridSuite.Client.Services
             bool equipmentWasSwapped = false,
             bool ipAddressWasChanged = false,
             CancellationToken ct = default,
-            IReadOnlyCollection<SupplementalEquipmentSwapRequest>? supplementalEquipmentSwaps = null)
+            IReadOnlyCollection<SupplementalEquipmentSwapRequest>? supplementalEquipmentSwaps = null,
+            IReadOnlyCollection<SupplementalEquipmentInstallationRequest>? supplementalEquipmentInstallations = null)
         {
             if (clientSubmissionId == Guid.Empty)
             {
@@ -392,6 +393,8 @@ namespace SmartGridSuite.Client.Services
                                 selectedTechnicians ??
                                 Array.Empty<SubmitTicketWriteUpTechnician>()),
 
+                        SupplementalEquipmentInstallations = new List<SupplementalEquipmentInstallationRequest>(
+                            supplementalEquipmentInstallations ?? Array.Empty<SupplementalEquipmentInstallationRequest>()),
                         SupplementalEquipmentSwaps = new List<SupplementalEquipmentSwapRequest>(
                             supplementalEquipmentSwaps ?? Array.Empty<SupplementalEquipmentSwapRequest>()),
                         EquipmentWasSwapped = equipmentWasSwapped,
