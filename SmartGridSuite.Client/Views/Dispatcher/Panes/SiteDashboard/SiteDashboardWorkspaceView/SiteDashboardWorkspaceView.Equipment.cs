@@ -39,6 +39,7 @@ namespace SmartGridSuite.Client.Views.Dispatcher.Panes.SiteDashboard
         private sealed class ReplacementEntryRowTag
         {
             public bool BadFromStock { get; set; }
+            public bool StockFromSwap { get; set; }
             public string Label { get; set; } = string.Empty;
             public bool UsesCommunicationDeviceTypePicker { get; set; }
             public string? ReplacementKey { get; set; }
@@ -428,7 +429,8 @@ namespace SmartGridSuite.Client.Views.Dispatcher.Panes.SiteDashboard
         }
 
         private void AddReplacementEntryRow(string? label = null, string? oldSerial = null, bool allowCustomLabel = true, bool usesCommunicationDeviceTypePicker = false,
-            string? replacementKey = null, bool badFromStock = false)
+            string? replacementKey = null, bool badFromStock = false,
+            bool stockFromSwap = false, string? initialNewSerial = null)
         {
             if (ReplacementEntriesPanel is null)
                 return;
@@ -452,6 +454,7 @@ namespace SmartGridSuite.Client.Views.Dispatcher.Panes.SiteDashboard
             outerBorder.Tag = new ReplacementEntryRowTag
             {
                 Label = cleanLabel,
+                StockFromSwap = stockFromSwap,
                 UsesCommunicationDeviceTypePicker = usesCommunicationDeviceTypePicker,
                 ReplacementKey = replacementKey
             };
@@ -639,7 +642,7 @@ namespace SmartGridSuite.Client.Views.Dispatcher.Panes.SiteDashboard
 
             var newSerialField = CreateReplacementField(
                 "Left Serial #",
-                string.Empty,
+                initialNewSerial ?? string.Empty,
                 isReadOnly: false,
                 fieldKey: "ReplacementNewSerial",
                 watermark: "Left Serial #",
@@ -656,7 +659,7 @@ namespace SmartGridSuite.Client.Views.Dispatcher.Panes.SiteDashboard
 
             // Swap cards retain their replacement key when restored from a tab.
             // Do not infer this from allowCustomLabel alone: restoration allows editing.
-            var canMarkBadFromStock = allowCustomLabel &&
+            var canMarkBadFromStock = !stockFromSwap && allowCustomLabel &&
                 !usesCommunicationDeviceTypePicker && string.IsNullOrWhiteSpace(replacementKey);
             var badFromStockCheckBox = new CheckBox
             {
@@ -676,17 +679,22 @@ namespace SmartGridSuite.Client.Views.Dispatcher.Panes.SiteDashboard
             void ApplyBadFromStockState()
             {
                 var isBad =
-                    canMarkBadFromStock &&
-                    badFromStockCheckBox.IsChecked == true;
+                    stockFromSwap || (canMarkBadFromStock &&
+                    badFromStockCheckBox.IsChecked == true);
 
                 ((ReplacementEntryRowTag)outerBorder.Tag).BadFromStock =
                     isBad;
 
-                /*
-                 * Bad From Stock describes the unit the technician is LEAVING
-                 * at the site / recording from stock. Keep Left Serial visible
-                 * and hide Found Serial so the card matches the write-up.
-                 */
+                // Stock serials are recorded separately, never as the installed serial.
+                // Keep the internal NewSerial field key for existing write-up persistence.
+                titleBlock.Text = isBad ? "Bad From Stock" : headerText;
+                if (newSerialField is StackPanel serialPanel)
+                {
+                    if (serialPanel.Children[0] is TextBlock serialLabel)
+                        serialLabel.Text = isBad ? "Bad From Stock Serial #" : "Left Serial #";
+                    if (serialPanel.Children[1] is TextBox serialBox)
+                        serialBox.Tag = isBad ? "Bad From Stock Serial #" : "Left Serial #";
+                }
                 oldSerialField.Visibility =
                     isBad
                         ? Visibility.Collapsed
@@ -711,6 +719,56 @@ namespace SmartGridSuite.Client.Views.Dispatcher.Panes.SiteDashboard
             root.RowDefinitions.Add(new RowDefinition { Height = GridLength.Auto });
             Grid.SetRow(badFromStockCheckBox, 3);
             root.Children.Add(badFromStockCheckBox);
+
+            if (!stockFromSwap && !badFromStock && !string.IsNullOrWhiteSpace(replacementKey))
+            {
+                var stockButton = new Button
+                {
+                    Content = "Bad From Stock",
+                    Height = 30,
+                    Padding = new Thickness(12, 0, 12, 0),
+                    Margin = new Thickness(0, 10, 0, 0),
+                    HorizontalAlignment = HorizontalAlignment.Left,
+                    Style = (Style)FindResource("SecondaryButtonStyle")
+                };
+
+                stockButton.Click += (_, _) =>
+                {
+                    if (!CanAddReplacementEntry())
+                        return;
+
+                    var rowTag = (ReplacementEntryRowTag)outerBorder.Tag;
+                    // Preserve the selected communication type rather than recording the slot name.
+                    var entry = GetEquipmentReplacementEntry(outerBorder, rowTag);
+                    if (string.IsNullOrWhiteSpace(entry.Item))
+                    {
+                        MessageBox.Show("Select the equipment type before recording Bad From Stock.",
+                            "Equipment Type Required", MessageBoxButton.OK, MessageBoxImage.Information);
+                        return;
+                    }
+
+                    if (newSerialField is not StackPanel serialPanel ||
+                        serialPanel.Children[1] is not TextBox serialBox)
+                        return;
+
+                    var originalIndex = ReplacementEntriesPanel.Children.IndexOf(outerBorder);
+                    var originalCount = ReplacementEntriesPanel.Children.Count;
+                    AddReplacementEntryRow(label: entry.Item, allowCustomLabel: false,
+                        badFromStock: true, stockFromSwap: true, initialNewSerial: serialBox.Text);
+                    if (ReplacementEntriesPanel.Children.Count != originalCount + 1)
+                        return;
+
+                    // The original swap stays keyed to the actual installed device.
+                    // The new stock-only entry is inserted immediately above it.
+                    var stockRow = ReplacementEntriesPanel.Children[originalCount];
+                    ReplacementEntriesPanel.Children.RemoveAt(originalCount);
+                    ReplacementEntriesPanel.Children.Insert(originalIndex, stockRow);
+                    serialBox.Clear();
+                };
+
+                Grid.SetRow(stockButton, 3);
+                root.Children.Add(stockButton);
+            }
 
             outerBorder.Child = root;
             ReplacementEntriesPanel.Children.Add(outerBorder);
