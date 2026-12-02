@@ -14,6 +14,7 @@ namespace SmartGridSuite.Client.Views.Dispatcher.Panes.SiteDashboard
         private int _supplementalGeneration;
         private bool _supplementalLoading;
         private bool _supplementalMutating;
+        private readonly HashSet<Guid> _confirmedStandaloneInstalls = new();
         private List<SupplementalSiteEquipmentDto> _supplementalDevices = new();
 
         public void ConfigureSupplementalEquipment(ApiClient api, Func<string> actor)
@@ -257,10 +258,12 @@ namespace SmartGridSuite.Client.Views.Dispatcher.Panes.SiteDashboard
                         });
                     if (saved == null) throw new InvalidOperationException("The server returned no saved device.");
                     tag.StandaloneUnconfirmed = false;
-                    // Keep the card in this workspace until the direct save is confirmed.
-                    if (generation == _supplementalGeneration)
+                    _confirmedStandaloneInstalls.Add(requestId);
+                    foreach (var pendingCard in ReplacementEntriesPanel.Children.OfType<Border>()
+                        .Where(x => x.Tag is ReplacementEntryRowTag t && t.InstallationRequestId == requestId).ToList())
+                        ReplacementEntriesPanel.Children.Remove(pendingCard);
+                    if (string.Equals(site, _supplementalSite, StringComparison.OrdinalIgnoreCase))
                     {
-                        ReplacementEntriesPanel.Children.Remove(card);
                         _supplementalDevices.RemoveAll(x => x.Id == saved.Id);
                         _supplementalDevices.Add(saved);
                         SetSupplementalStatus("");
@@ -283,7 +286,7 @@ namespace SmartGridSuite.Client.Views.Dispatcher.Panes.SiteDashboard
                     save.IsEnabled = true;
                     UpdateSupplementalControls();
                     RefreshEquipmentCards();
-                    if (generation == _supplementalGeneration)
+                    if (string.Equals(SelectedWorkspaceTabKey, "Equipment", StringComparison.OrdinalIgnoreCase))
                         await RefreshSupplementalEquipmentAsync();
                 }
             };
