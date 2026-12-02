@@ -118,6 +118,7 @@ namespace SmartGridSuite.Client.Views.Dispatcher.Panes.SiteDashboard
     public sealed class EquipmentReplacementSessionEntry
     {
         public bool BadFromStock { get; set; }
+        public bool StockFromSwap { get; set; }
         public string SlotLabel { get; set; } = "";
         public bool UsesCommunicationDeviceTypePicker { get; set; }
         public string Item { get; set; } = "";
