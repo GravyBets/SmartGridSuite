@@ -1809,26 +1809,75 @@
                 </Grid.ColumnDefinitions>
 
                 <!-- LEFT SIDE -->
-                <StackPanel Grid.Column="0"
-                            VerticalAlignment="Top">
+                <Grid Grid.Column="0">
+                    <Grid.RowDefinitions>
+                        <RowDefinition Height="*"/>
+                        <RowDefinition Height="Auto"/>
+                    </Grid.RowDefinitions>
 
                     <!-- Serialized Devices -->
-                    <Border Style="{StaticResource Card}"
-                                Padding="16"
-                                Margin="0,0,0,8">
-                        <StackPanel>
-                            <TextBlock Text="Serialized Devices"
-                                            FontSize="16"
-                                            FontWeight="SemiBold"
-                                            Foreground="{DynamicResource TextPrimary}"/>
-
-                            <StackPanel x:Name="SerializedDevicesPanel"
-                                            Margin="0,10,0,0"/>
-                        </StackPanel>
+                    <Border Grid.Row="0" Style="{StaticResource Card}"
+                            VerticalAlignment="Top" Padding="16" Margin="0,0,0,8">
+                        <Grid>
+                            <Grid.RowDefinitions>
+                                <RowDefinition Height="Auto"/>
+                                <RowDefinition Height="Auto"/>
+                                <RowDefinition Height="*"/>
+                            </Grid.RowDefinitions>
+                            <Grid>
+                                <Grid.ColumnDefinitions>
+                                    <ColumnDefinition Width="*"/>
+                                    <ColumnDefinition Width="Auto"/>
+                                </Grid.ColumnDefinitions>
+                                <TextBlock Text="Serialized Devices" FontSize="16"
+                                           FontWeight="SemiBold" VerticalAlignment="Center"
+                                           Foreground="{DynamicResource TextPrimary}"/>
+                                <Button x:Name="AddSerializedDeviceButton" Grid.Column="1"
+                                        Content="+ Add Device" Height="28" Padding="8,0"
+                                        Style="{StaticResource PrimaryButtonStyle}"
+                                        IsEnabled="False" Click="AddSerializedDevice_Click"/>
+                            </Grid>
+                            <TextBlock x:Name="SupplementalEquipmentStatus" Grid.Row="1"
+                                       Visibility="Collapsed" FontSize="11" TextWrapping="Wrap"
+                                       Foreground="{DynamicResource TextSecondary}" Margin="0,6,0,0"/>
+                            <ScrollViewer x:Name="SerializedDevicesScroll" Grid.Row="2"
+                                          VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled"
+                                          Margin="0,10,0,0">
+                                <StackPanel>
+                                    <StackPanel x:Name="SerializedDevicesPanel"/>
+                                    <Border x:Name="NewSerializedDeviceEditor" Visibility="Collapsed"
+                                            Margin="0,10,0,0" Padding="8" CornerRadius="8"
+                                            BorderBrush="{DynamicResource SurfaceBorder}" BorderThickness="1"
+                                            Background="{DynamicResource SurfaceBg}">
+                                        <StackPanel>
+                                            <TextBlock Text="Device Type" FontSize="11" FontWeight="SemiBold"
+                                                       Foreground="{DynamicResource TextSecondary}"/>
+                                            <ComboBox x:Name="NewSerializedDeviceType" Margin="0,4,0,8"
+                                                      Style="{StaticResource ModernComboBoxStyle}"
+                                                      DisplayMemberPath="DisplayName" Height="30"
+                                                      HorizontalAlignment="Stretch" Width="Auto" IsEditable="False"/>
+                                            <TextBlock Text="Serial Number" FontSize="11" FontWeight="SemiBold"
+                                                       Foreground="{DynamicResource TextSecondary}"/>
+                                            <TextBox x:Name="NewSerializedDeviceSerial" Margin="0,4,0,8" Height="30"
+                                                     MaxLength="255" Style="{StaticResource ModernWatermarkTextBox}"
+                                                     Tag="Serial Number"/>
+                                            <StackPanel Orientation="Horizontal" HorizontalAlignment="Right">
+                                                <Button x:Name="CancelSerializedDeviceButton" Content="Cancel"
+                                                        Style="{StaticResource SecondaryButtonStyle}" Height="30" Width="76"
+                                                        Margin="0,0,4,0" Click="CancelSerializedDevice_Click"/>
+                                                <Button x:Name="SaveSerializedDeviceButton" Content="Save"
+                                                        Style="{StaticResource PrimaryButtonStyle}" Height="30" Width="76"
+                                                        Click="SaveSerializedDevice_Click"/>
+                                            </StackPanel>
+                                        </StackPanel>
+                                    </Border>
+                                </StackPanel>
+                            </ScrollViewer>
+                        </Grid>
                     </Border>
 
                     <!-- Access & Security -->
-                    <Border x:Name="AccessSecurityCard"
+                    <Border x:Name="AccessSecurityCard" Grid.Row="1" VerticalAlignment="Top"
                                 Style="{StaticResource Card}"
                                 Padding="16">
                         <StackPanel>
@@ -1858,7 +1907,7 @@
                         </StackPanel>
                     </Border>
 
-                </StackPanel>
+                </Grid>
 
                 <!-- RIGHT SIDE -->
                 <Border Grid.Column="2"
