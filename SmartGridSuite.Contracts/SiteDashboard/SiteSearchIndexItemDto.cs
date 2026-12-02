@@ -6,6 +6,7 @@ namespace SmartGridSuite.Contracts.SiteDashboard
         public string SiteId { get; set; } = "";
         public string SiteType { get; set; } = "";
         public string Address { get; set; } = "";
+        public string TowerFormalName { get; set; } = "";
         public int? TowerId { get; set; }
     }
 }
