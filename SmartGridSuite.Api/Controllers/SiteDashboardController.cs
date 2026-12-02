@@ -73,6 +73,7 @@ namespace SmartGridSuite.Api.Controllers
                 {
                     SiteId = (string.IsNullOrWhiteSpace(x.TopName) ? x.TopDescription : x.TopName)!.Trim(),
                     SiteType = "Tower",
+                    TowerFormalName = x.TopDescription?.Trim() ?? "",
                     Address = x.FullAddress ?? x.StreetAddress ?? "",
                     TowerId = x.TopNameId
                 }));
