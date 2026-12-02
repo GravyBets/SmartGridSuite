@@ -1833,7 +1833,7 @@
                                            FontWeight="SemiBold" VerticalAlignment="Center"
                                            Foreground="{DynamicResource TextPrimary}"/>
                                 <Button x:Name="AddSerializedDeviceButton" Grid.Column="1"
-                                        Content="+ Add Device" Height="28" Padding="8,0"
+                                        Content="+ Add Device" Height="28" MinWidth="0" Padding="8,0"
                                         Style="{StaticResource PrimaryButtonStyle}"
                                         IsEnabled="False" Click="AddSerializedDevice_Click"/>
                             </Grid>
@@ -1863,10 +1863,10 @@
                                                      Tag="Serial Number"/>
                                             <StackPanel Orientation="Horizontal" HorizontalAlignment="Right">
                                                 <Button x:Name="CancelSerializedDeviceButton" Content="Cancel"
-                                                        Style="{StaticResource SecondaryButtonStyle}" Height="30" Width="76"
+                                                        Style="{StaticResource SecondaryButtonStyle}" Height="30" Width="76" MinWidth="0"
                                                         Margin="0,0,4,0" Click="CancelSerializedDevice_Click"/>
                                                 <Button x:Name="SaveSerializedDeviceButton" Content="Save"
-                                                        Style="{StaticResource PrimaryButtonStyle}" Height="30" Width="76"
+                                                        Style="{StaticResource PrimaryButtonStyle}" Height="30" Width="76" MinWidth="0"
                                                         Click="SaveSerializedDevice_Click"/>
                                             </StackPanel>
                                         </StackPanel>
