@@ -279,7 +279,7 @@
                         <Border Background="{DynamicResource SurfaceBg}"
                                 BorderBrush="{DynamicResource SurfaceBorder}"
                                 BorderThickness="1" CornerRadius="8"
-                                Padding="4" Width="500">
+                                Margin="84,0,0,0" Padding="4" Width="500">
                             <ListBox x:Name="SearchSuggestionsList"
                                      Background="Transparent" BorderThickness="0"
                                      Foreground="{DynamicResource TextPrimary}"
