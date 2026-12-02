@@ -5892,8 +5892,16 @@ namespace SmartGridSuite.Api.Controllers
                     "The write-up was not submitted.");
             }
 
+            var supplementalInstalls = req.SupplementalEquipmentInstallations ?? new List<SupplementalEquipmentInstallationRequest>();
+            if (supplementalInstalls.Count > 15 ||
+                supplementalInstalls.Any(x => x == null || x.ClientRequestId == Guid.Empty || x.DeviceTypeId <= 0 ||
+                    string.IsNullOrWhiteSpace(x.SerialNumber) || x.SerialNumber.Trim().Length > 255) ||
+                supplementalInstalls.Select(x => x.ClientRequestId).Distinct().Count() != supplementalInstalls.Count ||
+                (supplementalInstalls.Count > 0 && req.Site.Trim().Length > 50))
+                return BadRequest("New serialized devices require an active type, serial number and unique installation request.");
+
             var supplementalSwaps = req.SupplementalEquipmentSwaps ?? new List<SupplementalEquipmentSwapRequest>();
-            if (supplementalSwaps.Count > 15 ||
+            if (supplementalSwaps.Count + supplementalInstalls.Count > 15 ||
                 supplementalSwaps.Any(x => x == null || x.DeviceId <= 0 || x.ExpectedVersion <= 0 ||
                     string.IsNullOrWhiteSpace(x.FoundSerial) || x.FoundSerial.Trim().Length > 255 ||
                     string.IsNullOrWhiteSpace(x.LeftSerial) || x.LeftSerial.Trim().Length > 255 ||
@@ -6204,6 +6212,45 @@ namespace SmartGridSuite.Api.Controllers
                 // Supplemental equipment is owned by SGS. Persist the new serials and
                 // history inside the SAME transaction as this write-up. Stock-only
                 // entries are intentionally never included in this structured list.
+                foreach (var install in supplementalInstalls.OrderBy(x => x.DeviceTypeId).ThenBy(x => x.ClientRequestId))
+                {
+                    var key = install.ClientRequestId.ToString("D");
+                    if (await _db.SupplementalSiteEquipment.AnyAsync(x => x.ClientRequestId == key, ct))
+                    {
+                        await transaction.RollbackAsync(ct);
+                        return Conflict("A new device entry was already saved separately or belongs to another submission. Refresh the equipment list before submitting.");
+                    }
+
+                    // Lock the catalog record until commit so a simultaneous
+                    // deactivation/deletion cannot invalidate the installation.
+                    var typeRows = await _db.SupplementalEquipmentTypes
+                        .FromSqlInterpolated($"SELECT * FROM supplemental_equipment_types WHERE id = {install.DeviceTypeId} FOR UPDATE")
+                        .ToListAsync(ct);
+                    var type = typeRows.SingleOrDefault();
+                    if (type == null || !type.IsActive)
+                    {
+                        await transaction.RollbackAsync(ct);
+                        return Conflict("A new serialized device type is no longer active. Select an active type before submitting.");
+                    }
+
+                    var actor = TrimForColumn(submittedWork.SubmittedByEmployeeId, 100) ?? "Unknown";
+                    var nowUtc = DateTime.UtcNow;
+                    var device = new SupplementalSiteEquipmentEntity
+                    {
+                        SiteId = req.Site.Trim().ToUpperInvariant(),
+                        ClientRequestId = key, DeviceTypeId = type.Id,
+                        SerialNumber = install.SerialNumber.Trim(), IsActive = true, Version = 1,
+                        CreatedAtUtc = nowUtc, UpdatedAtUtc = nowUtc, CreatedBy = actor, UpdatedBy = actor
+                    };
+                    _db.SupplementalSiteEquipment.Add(device);
+                    _db.SupplementalEquipmentHistory.Add(new SupplementalEquipmentHistoryEntity
+                    {
+                        Device = device, EventType = "Added", DeviceNameSnapshot = type.DisplayName,
+                        NewSerialNumber = device.SerialNumber, TicketId = entity.Id, WriteUpId = writeUpSubmissionId,
+                        ChangedAtUtc = nowUtc, ChangedBy = actor
+                    });
+                }
+
                 foreach (var swap in supplementalSwaps.OrderBy(x => x.DeviceId))
                 {
                     var device = await _db.SupplementalSiteEquipment.Include(x => x.DeviceType)
