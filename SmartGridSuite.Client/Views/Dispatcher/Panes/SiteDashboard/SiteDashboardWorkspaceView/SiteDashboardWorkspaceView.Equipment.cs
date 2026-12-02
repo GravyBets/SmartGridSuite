@@ -41,6 +41,9 @@ namespace SmartGridSuite.Client.Views.Dispatcher.Panes.SiteDashboard
 
         private sealed class ReplacementEntryRowTag
         {
+            public Guid? InstallationRequestId { get; set; }
+            public ComboBox? InstallationTypePicker { get; set; }
+            public TextBox? InstallationSerialBox { get; set; }
             public bool BadFromStock { get; set; }
             public bool StockFromSwap { get; set; }
             public long? SupplementalDeviceId { get; set; }
@@ -52,6 +55,7 @@ namespace SmartGridSuite.Client.Views.Dispatcher.Panes.SiteDashboard
 
         private sealed class EquipmentReplacementWriteUpEntry
         {
+            public bool IsInstallation { get; set; }
             public bool BadFromStock { get; set; }
             public string SlotLabel { get; set; } = string.Empty;
             public string Item { get; set; } = string.Empty;
@@ -310,24 +314,6 @@ namespace SmartGridSuite.Client.Views.Dispatcher.Panes.SiteDashboard
             headerGrid.Children.Add(titleBlock);
             headerGrid.Children.Add(swapButton);
 
-            if (supplementalDevice != null && !IsLinemanAccessMode)
-            {
-                headerGrid.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
-                var removeButton = new Button
-                {
-                    Content = CreateTrashButtonContent(),
-                    Style = (Style)FindResource("DangerButtonStyle"),
-                    Width = 26, MinWidth = 0, Height = 26, Padding = new Thickness(0),
-                    Margin = new Thickness(4, 0, 0, 0),
-                    ToolTip = "Remove technician-added device; retain history",
-                    Tag = supplementalDevice,
-                    IsEnabled = CanModifySupplemental && !_supplementalMutating && !_supplementalLoading
-                };
-                removeButton.Click += RemoveSupplementalDevice_Click;
-                Grid.SetColumn(removeButton, 2);
-                headerGrid.Children.Add(removeButton);
-            }
-
             section.Children.Add(headerGrid);
 
             if (showModelBesideSerial)
@@ -340,11 +326,29 @@ namespace SmartGridSuite.Client.Views.Dispatcher.Panes.SiteDashboard
             }
             else
             {
-                section.Children.Add(CreateStackedEquipmentValue(
+                var serialValue = CreateStackedEquipmentValue(
                     "Serial Number",
                     string.IsNullOrWhiteSpace(oldSerial)
                         ? "Not returned by database"
-                        : oldSerial));
+                        : oldSerial);
+                if (supplementalDevice != null && !IsLinemanAccessMode)
+                {
+                    var serialGrid = new Grid();
+                    serialGrid.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) });
+                    serialGrid.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
+                    serialGrid.Children.Add(serialValue);
+                    var removeButton = CreateEquipmentTrashButton("Remove technician-added device; retain history");
+                    removeButton.Tag = supplementalDevice;
+                    removeButton.IsEnabled = CanModifySupplemental && !_supplementalMutating && !_supplementalLoading;
+                    removeButton.VerticalAlignment = VerticalAlignment.Bottom;
+                    removeButton.HorizontalAlignment = HorizontalAlignment.Right;
+                    removeButton.Click += RemoveSupplementalDevice_Click;
+                    Grid.SetColumn(removeButton, 1);
+                    serialGrid.Children.Add(removeButton);
+                    section.Children.Add(serialGrid);
+                }
+                else
+                    section.Children.Add(serialValue);
             }
 
             SerializedDevicesPanel.Children.Add(section);
@@ -530,54 +534,7 @@ namespace SmartGridSuite.Client.Views.Dispatcher.Panes.SiteDashboard
 
             Grid.SetColumn(titleBlock, 0);
 
-            var removeButton = new Button
-            {
-                Content = CreateTrashButtonContent(),
-                Height = 30,
-                Width = 30,
-                Padding = new Thickness(0),
-                Background = Brushes.Transparent,
-                BorderBrush = Brushes.Transparent,
-                BorderThickness = new Thickness(0),
-                VerticalAlignment = VerticalAlignment.Center,
-                ToolTip = "Remove entry",
-                Cursor = Cursors.Hand
-            };
-
-            removeButton.MouseEnter += (_, _) =>
-            {
-                removeButton.Background =
-                    TryFindResource("DangerBgHover") as Brush
-                    ?? new SolidColorBrush(
-                        Color.FromArgb(
-                            24,
-                            220,
-                            80,
-                            80));
-
-                if (removeButton.Content is Path icon)
-                {
-                    icon.Stroke =
-                        TryFindResource("DangerText") as Brush
-                        ?? new SolidColorBrush(
-                            Color.FromRgb(
-                                220,
-                                80,
-                                80));
-                }
-            };
-
-            removeButton.MouseLeave += (_, _) =>
-            {
-                removeButton.Background =
-                    Brushes.Transparent;
-
-                if (removeButton.Content is Path icon)
-                {
-                    icon.Stroke =
-                        TryFindResource("TextSecondary") as Brush;
-                }
-            };
+            var removeButton = CreateEquipmentTrashButton("Remove entry");
 
             removeButton.Click += (_, _) =>
             {
@@ -1173,6 +1130,61 @@ namespace SmartGridSuite.Client.Views.Dispatcher.Panes.SiteDashboard
             return panel;
         }
 
+        private Button CreateEquipmentTrashButton(string toolTip)
+        {
+            var removeButton = new Button
+            {
+                Content = CreateTrashButtonContent(),
+                Height = 30,
+                Width = 30,
+                MinWidth = 0,
+                Padding = new Thickness(0),
+                Background = Brushes.Transparent,
+                BorderBrush = Brushes.Transparent,
+                BorderThickness = new Thickness(0),
+                VerticalAlignment = VerticalAlignment.Center,
+                ToolTip = toolTip,
+                Cursor = Cursors.Hand
+            };
+
+            removeButton.MouseEnter += (_, _) =>
+            {
+                removeButton.Background =
+                    TryFindResource("DangerBgHover") as Brush
+                    ?? new SolidColorBrush(
+                        Color.FromArgb(
+                            24,
+                            220,
+                            80,
+                            80));
+
+                if (removeButton.Content is Path icon)
+                {
+                    icon.Stroke =
+                        TryFindResource("DangerText") as Brush
+                        ?? new SolidColorBrush(
+                            Color.FromRgb(
+                                220,
+                                80,
+                                80));
+                }
+            };
+
+            removeButton.MouseLeave += (_, _) =>
+            {
+                removeButton.Background =
+                    Brushes.Transparent;
+
+                if (removeButton.Content is Path icon)
+                {
+                    icon.Stroke =
+                        TryFindResource("TextSecondary") as Brush;
+                }
+            };
+
+            return removeButton;
+        }
+
         private object CreateTrashButtonContent()
         {
             return new Path
@@ -1226,6 +1238,19 @@ namespace SmartGridSuite.Client.Views.Dispatcher.Panes.SiteDashboard
 
                 if (rowBorder.Tag is not ReplacementEntryRowTag rowTag)
                     continue;
+
+                if (rowTag.InstallationRequestId.HasValue)
+                {
+                    if (rowTag.InstallationTypePicker?.SelectedItem is not SupplementalEquipmentTypeDto type || !type.IsActive ||
+                        string.IsNullOrWhiteSpace(rowTag.InstallationSerialBox?.Text) ||
+                        rowTag.InstallationSerialBox.Text.Trim().Length > 255)
+                    {
+                        MessageBox.Show("Select an active device type and enter the new serial number before submitting the write-up.",
+                            "New Serialized Device Required", MessageBoxButton.OK, MessageBoxImage.Information);
+                        return false;
+                    }
+                    continue;
+                }
 
                 if (rowTag.SupplementalDeviceId.HasValue && !rowTag.BadFromStock)
                 {
