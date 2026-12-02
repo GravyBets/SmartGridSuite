@@ -73,6 +73,7 @@ namespace SmartGridSuite.Client.Views.Dispatcher.Panes.SiteDashboard
             var generation = _supplementalGeneration;
             _supplementalLoading = true;
             UpdateSupplementalControls();
+            RefreshEquipmentCards();
 
             try
             {
@@ -95,6 +96,7 @@ namespace SmartGridSuite.Client.Views.Dispatcher.Panes.SiteDashboard
                 {
                     _supplementalLoading = false;
                     UpdateSupplementalControls();
+                    RefreshEquipmentCards();
                 }
             }
         }
@@ -126,6 +128,7 @@ namespace SmartGridSuite.Client.Views.Dispatcher.Panes.SiteDashboard
 
             _supplementalLoading = true;
             UpdateSupplementalControls();
+            RefreshEquipmentCards();
             try
             {
                 var types = await _supplementalApi!.GetSupplementalEquipmentTypesAsync();
@@ -169,6 +172,7 @@ namespace SmartGridSuite.Client.Views.Dispatcher.Panes.SiteDashboard
                 {
                     _supplementalLoading = false;
                     UpdateSupplementalControls();
+                    RefreshEquipmentCards();
                 }
             }
         }
