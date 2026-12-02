@@ -60,6 +60,13 @@ namespace SmartGridSuite.Client.Views.Dispatcher.Panes.SiteDashboard
             public bool UsesCommunicationDeviceTypePicker { get; set; }
         }
 
+        public void ClearSubmittedEquipmentReplacements()
+        {
+            ReplacementEntriesPanel.Children.Clear();
+            _activeReplacementEntryKeys.Clear();
+            RefreshEquipmentCards();
+        }
+
         public void RefreshEquipmentDisplay()
         {
             RefreshEquipmentCards();
@@ -264,6 +271,7 @@ namespace SmartGridSuite.Client.Views.Dispatcher.Panes.SiteDashboard
             var titleBlock = new TextBlock
             {
                 Text = title,
+                TextWrapping = TextWrapping.Wrap,
                 FontSize = 14,
                 FontWeight = FontWeights.SemiBold,
                 Foreground = TryFindResource("TextPrimary") as Brush,
@@ -309,7 +317,7 @@ namespace SmartGridSuite.Client.Views.Dispatcher.Panes.SiteDashboard
                 {
                     Content = CreateTrashButtonContent(),
                     Style = (Style)FindResource("DangerButtonStyle"),
-                    Width = 26, Height = 26, Padding = new Thickness(0),
+                    Width = 26, MinWidth = 0, Height = 26, Padding = new Thickness(0),
                     Margin = new Thickness(4, 0, 0, 0),
                     ToolTip = "Remove technician-added device; retain history",
                     Tag = supplementalDevice,
