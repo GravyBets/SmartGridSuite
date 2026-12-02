@@ -117,6 +117,10 @@ namespace SmartGridSuite.Client.Views.Dispatcher.Panes.SiteDashboard
     }
     public sealed class EquipmentReplacementSessionEntry
     {
+        public Guid? InstallationRequestId { get; set; }
+        public long? InstallationTypeId { get; set; }
+        public bool StandaloneUnconfirmed { get; set; }
+        public List<SmartGridSuite.Contracts.SiteDashboard.SupplementalEquipmentTypeDto> InstallationTypes { get; set; } = new();
         public bool BadFromStock { get; set; }
         public bool StockFromSwap { get; set; }
         public long? SupplementalDeviceId { get; set; }
