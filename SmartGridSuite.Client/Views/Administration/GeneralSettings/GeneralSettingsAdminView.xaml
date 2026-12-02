@@ -756,7 +756,7 @@
                     </StackPanel>
                 </ScrollViewer>
             </TabItem>
-            <TabItem Header="Site Device Types" Style="{StaticResource WorkspaceTabItemStyle}">
+            <TabItem Header="Serialized Device Types" Style="{StaticResource WorkspaceTabItemStyle}">
                 <ScrollViewer VerticalScrollBarVisibility="Auto"
                               HorizontalScrollBarVisibility="Disabled">
                     <StackPanel Margin="0,0,4,4">
