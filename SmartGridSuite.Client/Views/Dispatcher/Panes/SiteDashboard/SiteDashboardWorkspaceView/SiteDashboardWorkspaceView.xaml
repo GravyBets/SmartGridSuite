@@ -1833,7 +1833,7 @@
                                            FontWeight="SemiBold" VerticalAlignment="Center"
                                            Foreground="{DynamicResource TextPrimary}"/>
                                 <Button x:Name="AddSerializedDeviceButton" Grid.Column="1"
-                                        Content="+ Add Device" Height="28" MinWidth="0" Padding="8,0"
+                                        Content="+ Add Device" Height="28" Width="102" MinWidth="0" Padding="8,0"
                                         Style="{StaticResource PrimaryButtonStyle}"
                                         IsEnabled="False" Click="AddSerializedDevice_Click"/>
                             </Grid>
@@ -1905,13 +1905,7 @@
                                             Foreground="{DynamicResource TextPrimary}"
                                             VerticalAlignment="Center"/>
 
-                            <Button Grid.Column="1"
-                                        Content="+ Add Blank"
-                                        Style="{StaticResource PrimaryButtonStyle}"
-                                        Height="28"
-                                        MinWidth="102"
-                                        Padding="12,0"
-                                        Click="AddReplacementEntryButton_Click"/>
+
                         </Grid>
 
                         <!-- Replacement Entries Scroll Area -->
