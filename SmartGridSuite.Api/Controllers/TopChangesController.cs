@@ -77,8 +77,7 @@ public sealed class TopChangesController : ControllerBase
             return Conflict("Site data changed. Reopen the request and review the current values.");
         var sector = context.Sectors.FirstOrDefault(x => x.SectorId == request.NewSectorId);
         if (sector == null) return BadRequest("Choose an active sector from the selected TOP.");
-        if (sector.Top == currentTop && sector.Sector == currentSector)
-            return BadRequest("Select a different TOP or sector.");
+        // An IP-only request may intentionally retain the current TOP and sector.
         var row = new TopChangeEntity
         {
             TicketId = ticketId, ActiveTicketId = ticketId, ClientRequestId = request.ClientRequestId,
