@@ -1856,7 +1856,8 @@
                                         </Style>
                                     </StackPanel.Style>
                                 </StackPanel>
-                            </ScrollViewer>                       </Grid>
+                            </ScrollViewer>
+                        </Grid>
                     </Border>
 
                     <!-- Access & Security -->
