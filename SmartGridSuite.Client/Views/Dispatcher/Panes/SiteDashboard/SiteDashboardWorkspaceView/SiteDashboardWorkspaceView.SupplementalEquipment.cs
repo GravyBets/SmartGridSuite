@@ -172,12 +172,20 @@ namespace SmartGridSuite.Client.Views.Dispatcher.Panes.SiteDashboard
                 Foreground = TryFindResource("TextSecondary") as System.Windows.Media.Brush,
                 Margin = new Thickness(0, 0, 0, 4)
             });
+            // The shared ComboBox template presents SelectionBoxItem with its
+            // item template. Explicitly bind the name for both selected and open states.
+            var nameText = new FrameworkElementFactory(typeof(TextBlock));
+            nameText.SetBinding(TextBlock.TextProperty,
+                new System.Windows.Data.Binding(nameof(SupplementalEquipmentTypeDto.DisplayName)));
+            nameText.SetValue(TextBlock.TextTrimmingProperty, TextTrimming.CharacterEllipsis);
+            var nameTemplate = new DataTemplate { VisualTree = nameText };
+
             var picker = new ComboBox
             {
                 Style = (Style)FindResource("ModernComboBox"),
                 Height = 30, Width = double.NaN, MinWidth = 0,
                 HorizontalAlignment = HorizontalAlignment.Stretch,
-                IsEditable = false, DisplayMemberPath = "DisplayName",
+                IsEditable = false, ItemTemplate = nameTemplate,
                 ItemsSource = types.ToList(), SelectedValuePath = "Id",
                 ToolTip = "Required device type"
             };
