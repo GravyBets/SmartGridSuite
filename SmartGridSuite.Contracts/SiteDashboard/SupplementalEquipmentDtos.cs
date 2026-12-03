@@ -22,6 +22,7 @@ namespace SmartGridSuite.Contracts.SiteDashboard
         public string DeviceName { get; set; } = "";
         public string SerialNumber { get; set; } = "";
         public int Version { get; set; }
+        public System.DateTime? CreatedAtUtc { get; set; }
     }
 
     public sealed class AddSupplementalSiteEquipmentRequest
