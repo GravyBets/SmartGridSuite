@@ -124,7 +124,8 @@ namespace SmartGridSuite.Api.Controllers
                 {
                     Id = x.Id, DeviceTypeId = x.DeviceTypeId,
                     DeviceName = x.DeviceType.DisplayName, SerialNumber = x.SerialNumber,
-                    Version = x.Version
+                    Version = x.Version,
+                    CreatedAtUtc = x.CreatedAtUtc
                 }).ToListAsync(ct));
         }
 
@@ -238,7 +239,8 @@ namespace SmartGridSuite.Api.Controllers
         {
             Id = device.Id, DeviceTypeId = device.DeviceTypeId,
             DeviceName = device.DeviceType.DisplayName, SerialNumber = device.SerialNumber,
-            Version = device.Version
+            Version = device.Version,
+            CreatedAtUtc = device.CreatedAtUtc
         };
 
         private static string? NormalizeSite(string? value)
