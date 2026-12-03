@@ -315,6 +315,26 @@ namespace SmartGridSuite.Client.Views.Dispatcher.Panes.SiteDashboard
             headerGrid.Children.Add(titleBlock);
             headerGrid.Children.Add(swapButton);
 
+            // The creation date is the date the device was first saved, not
+            // the date of a subsequent serial swap or device-type rename.
+            if (supplementalDevice?.CreatedAtUtc is DateTime createdAt)
+            {
+                var localSavedAt = DateTime.SpecifyKind(createdAt, DateTimeKind.Utc).ToLocalTime();
+                headerGrid.ColumnDefinitions.Insert(1, new ColumnDefinition { Width = GridLength.Auto });
+                Grid.SetColumn(swapButton, 2);
+                var savedDate = new TextBlock
+                {
+                    Text = localSavedAt.ToString("MM/dd/yyyy"),
+                    FontSize = 10,
+                    Margin = new Thickness(6, 0, 8, 0),
+                    VerticalAlignment = VerticalAlignment.Center,
+                    ToolTip = $"Device first saved: {localSavedAt:g}"
+                };
+                savedDate.SetResourceReference(TextBlock.ForegroundProperty, "TextSecondary");
+                Grid.SetColumn(savedDate, 1);
+                headerGrid.Children.Add(savedDate);
+            }
+
             section.Children.Add(headerGrid);
 
             if (showModelBesideSerial)
