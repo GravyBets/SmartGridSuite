@@ -434,7 +434,7 @@
                                     <ItemsControl ItemsSource="{Binding EquipmentChangeLines}">
                                         <ItemsControl.ItemTemplate>
                                             <DataTemplate>
-                                                <Grid Margin="0,2">
+                                                <Grid Margin="0">
                                                     <Grid.ColumnDefinitions>
                                                         <ColumnDefinition Width="*"/>
                                                         <ColumnDefinition Width="Auto"/>
@@ -450,8 +450,10 @@
                                                         <Button.Style>
                                                             <Style TargetType="Button"
                                                                    BasedOn="{StaticResource FlatCopyIconButton}">
-                                                                <Setter Property="Width" Value="26"/>
-                                                                <Setter Property="Height" Value="26"/>
+                                                                <Setter Property="Width" Value="20"/>
+                                                                <Setter Property="Height" Value="18"/>
+                                                                <Setter Property="MinHeight" Value="0"/>
+                                                                <Setter Property="VerticalAlignment" Value="Center"/>
                                                                 <Setter Property="Padding" Value="0"/>
                                                                 <Style.Triggers>
                                                                     <DataTrigger Binding="{Binding HasSerialNumber}" Value="False">
