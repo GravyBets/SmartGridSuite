@@ -1,5 +1,37 @@
 [
   {
+    "version": "3.7.0.1",
+    "date": "December 3, 2026",
+    "title": "Equipment Tracking, Search \u0026 Quality of Life Updates",
+    "changes": [
+      "Improved reliability when saving and publishing Daily Assignments.",
+      "Added protection against duplicate assignment publications during network connectivity issues.",
+      "Improved assignment list recovery following network interruptions.",
+      "Added live search suggestions to the Site Dashboard search bar.",
+      "Search suggestions include Site Number, Site Type \u0026 Address.",
+      "Towers can now be searched by abbreviation or formal tower name.",
+      "Added the ability to track serialized devices not maintained by the Parent DB, such as Duplexers RTACs, Power Supplies \u0026 Battery Assemblies.",
+      "Added a \"+ Add Device\" button to the Equipment Tab.",
+      "Newly added devices are included in tech write-ups and saved to site\u0027s Serialized Devices list upon successful submission.",
+      "Added a \"Save w/o Submission\" option for recording equipment without submitting a write-up.",
+      "Added the ability to swap and delete manually added serialized devices.",
+      "Manually added devices display the date they were originally saved.",
+      "Added historical tracking of manually added, replaced and removed serialized devices.",
+      "Improved the Bad From Stock workflow to support multiple defective stock devices during equipment replacements.",
+      "Removed the obsolete \"+ Add Blank\" button from the Equipment tab.",
+      "Added individual copy buttons for newly installed equipment serial numbers in Dispatch Tasks.",
+      "Updated Copy All SNs to include newly installed equipment serial numbers.",
+      "Improved spaceing between equipment changes in Dispatch Tasks.",
+      "Renamed Request TOP Change to \"IP Request/TOP Change\".",
+      "Techs can now request a new IP without changing their current TOP or sector.",
+      "Reorganized Admin General Settings into tab controls.",
+      "Admins can now config and manage available Serialized Device Types.",
+      "Added installed device counts and safeguards against deleting previously used device types.",
+      "Added slimmer, theme-matching scrollbars throughtout the whole app."
+    ]
+  },
+
+  {
     "version": "3.6.2.5",
     "date": "November 23, 2026",
     "title": "Ticket Assignments and Quality of Life Updates",
