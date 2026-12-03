@@ -28,7 +28,12 @@ public static class TopChangeRequestText
     public static string Format(TopChangeDto request, string? baseIp)
     {
         var ip = string.IsNullOrWhiteSpace(baseIp) ? "[unavailable — verify sector IP]" : baseIp;
-        return $"Need to change the TOP site is going to.\n\n" +
+        var ipOnly = string.Equals(TopSector(request.OldTop, request.OldSector),
+            TopSector(request.NewTop, request.NewSector), StringComparison.OrdinalIgnoreCase);
+        var introduction = ipOnly
+            ? "Need a new IP for this site. TOP and sector will remain unchanged."
+            : "Need to change the TOP site is going to.";
+        return introduction + "\n\n" +
             $"Site: {request.Site}\n\n" +
             $"Current TOP: {TopSector(request.OldTop, request.OldSector)}\n" +
             $"Current IP: {request.OldIp}\n\n" +
