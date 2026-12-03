@@ -994,14 +994,6 @@ namespace SmartGridSuite.Client.Views.Dispatcher.Panes.SiteDashboard
                 supplementalDeviceVersion: info.SupplementalDeviceVersion);
         }
 
-        private void AddReplacementEntryButton_Click(object sender, RoutedEventArgs e)
-        {
-            AddReplacementEntryRow(
-                label: string.Empty,
-                oldSerial: string.Empty,
-                allowCustomLabel: true);
-        }
-
         private void ToggleSensitiveEquipmentButton_Click(object sender, RoutedEventArgs e)
         {
             _showSensitiveEquipmentValues = !_showSensitiveEquipmentValues;
