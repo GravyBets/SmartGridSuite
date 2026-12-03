@@ -315,26 +315,6 @@ namespace SmartGridSuite.Client.Views.Dispatcher.Panes.SiteDashboard
             headerGrid.Children.Add(titleBlock);
             headerGrid.Children.Add(swapButton);
 
-            // The creation date is the date the device was first saved, not
-            // the date of a subsequent serial swap or device-type rename.
-            if (supplementalDevice?.CreatedAtUtc is DateTime createdAt)
-            {
-                var localSavedAt = DateTime.SpecifyKind(createdAt, DateTimeKind.Utc).ToLocalTime();
-                headerGrid.ColumnDefinitions.Insert(1, new ColumnDefinition { Width = GridLength.Auto });
-                Grid.SetColumn(swapButton, 2);
-                var savedDate = new TextBlock
-                {
-                    Text = localSavedAt.ToString("MM/dd/yyyy"),
-                    FontSize = 10,
-                    Margin = new Thickness(6, 0, 8, 0),
-                    VerticalAlignment = VerticalAlignment.Center,
-                    ToolTip = $"Device first saved: {localSavedAt:g}"
-                };
-                savedDate.SetResourceReference(TextBlock.ForegroundProperty, "TextSecondary");
-                Grid.SetColumn(savedDate, 1);
-                headerGrid.Children.Add(savedDate);
-            }
-
             section.Children.Add(headerGrid);
 
             if (showModelBesideSerial)
@@ -352,20 +332,48 @@ namespace SmartGridSuite.Client.Views.Dispatcher.Panes.SiteDashboard
                     string.IsNullOrWhiteSpace(oldSerial)
                         ? "Not returned by database"
                         : oldSerial);
-                if (supplementalDevice != null && !IsLinemanAccessMode)
+                if (supplementalDevice != null)
                 {
                     var serialGrid = new Grid();
                     serialGrid.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) });
                     serialGrid.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
                     serialGrid.Children.Add(serialValue);
-                    var removeButton = CreateEquipmentTrashButton("Remove technician-added device; retain history");
-                    removeButton.Tag = supplementalDevice;
-                    removeButton.IsEnabled = CanModifySupplemental && !_supplementalMutating && !_supplementalLoading;
-                    removeButton.VerticalAlignment = VerticalAlignment.Bottom;
-                    removeButton.HorizontalAlignment = HorizontalAlignment.Right;
-                    removeButton.Click += RemoveSupplementalDevice_Click;
-                    Grid.SetColumn(removeButton, 1);
-                    serialGrid.Children.Add(removeButton);
+
+                    var footerActions = new StackPanel
+                    {
+                        Orientation = Orientation.Horizontal,
+                        VerticalAlignment = VerticalAlignment.Bottom,
+                        HorizontalAlignment = HorizontalAlignment.Right
+                    };
+
+                    // Retain the original installation date, not the last swap date.
+                    if (supplementalDevice.CreatedAtUtc is DateTime createdAt)
+                    {
+                        var localSavedAt = DateTime.SpecifyKind(createdAt, DateTimeKind.Utc).ToLocalTime();
+                        var savedDate = new TextBlock
+                        {
+                            Text = localSavedAt.ToString("MM/dd/yyyy"),
+                            FontSize = 10,
+                            Margin = new Thickness(6, 0, 4, 0),
+                            VerticalAlignment = VerticalAlignment.Center,
+                            ToolTip = $"Device first saved: {localSavedAt:g}"
+                        };
+                        savedDate.SetResourceReference(TextBlock.ForegroundProperty, "TextSecondary");
+                        footerActions.Children.Add(savedDate);
+                    }
+
+                    if (!IsLinemanAccessMode)
+                    {
+                        var removeButton = CreateEquipmentTrashButton("Remove technician-added device; retain history");
+                        removeButton.Tag = supplementalDevice;
+                        removeButton.IsEnabled = CanModifySupplemental && !_supplementalMutating && !_supplementalLoading;
+                        removeButton.VerticalAlignment = VerticalAlignment.Center;
+                        removeButton.Click += RemoveSupplementalDevice_Click;
+                        footerActions.Children.Add(removeButton);
+                    }
+
+                    Grid.SetColumn(footerActions, 1);
+                    serialGrid.Children.Add(footerActions);
                     section.Children.Add(serialGrid);
                 }
                 else
