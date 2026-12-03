@@ -18,7 +18,7 @@ namespace SmartGridSuite.Client.Models.Dispatcher
 
                 var match = Regex.Match(
                     cleaned,
-                    @"^(?:Found|Left|Bad From Stock)\s+.+?\s+SN:\s*(.+)$",
+                    @"^(?:Found|Left|Bad From Stock|Installed)\s+.+?\s+SN:\s*(.+)$",
                     RegexOptions.IgnoreCase);
 
                 var serial = match.Success ? match.Groups[1].Value.Trim() : "";
