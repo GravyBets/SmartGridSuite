@@ -229,9 +229,15 @@ public partial class TopChangeWindow : Window
         { MessageText.Text = "Select the current TOP and sector."; return; }
         if (selected == null)
         { MessageText.Text = "Select a TOP and sector."; return; }
+        var ipOnly = string.Equals(currentTop, selected.Top, StringComparison.OrdinalIgnoreCase) &&
+            string.Equals(currentSector, selected.Sector, StringComparison.OrdinalIgnoreCase);
+        var confirmation = ipOnly
+            ? $"Request a new IP for {selected.Top} / {selected.Sector} without changing TOP or sector?"
+            : $"Request {currentTop} / {currentSector} → {selected.Top} / {selected.Sector}?";
         if (MessageBox.Show(this,
-            $"Request {currentTop} / {currentSector} → {selected.Top} / {selected.Sector}?\n\nCurrent IP: {currentIp}\n\nDispatch will receive this ticket in TOP Change status.",
-            "Confirm TOP Change", MessageBoxButton.YesNo, MessageBoxImage.Question) != MessageBoxResult.Yes) return;
+            $"{confirmation}\n\nCurrent IP: {currentIp}\n\nDispatch will receive this ticket in TOP Change status.",
+            ipOnly ? "Confirm IP Request" : "Confirm TOP Change",
+            MessageBoxButton.YesNo, MessageBoxImage.Question) != MessageBoxResult.Yes) return;
         await RunAsync(async () =>
         {
             var saved = await _api.PostAsync<CreateTopChangeRequest, TopChangeDto>($"api/tickets/{_context.TicketId}/top-change",
