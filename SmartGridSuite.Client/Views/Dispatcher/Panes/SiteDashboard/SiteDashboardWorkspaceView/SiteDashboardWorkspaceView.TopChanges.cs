@@ -42,7 +42,7 @@ public partial class SiteDashboardWorkspaceView
         if (ticketId <= 0)
         {
             _activeTopChangeRequest = null;
-            TopChangeButton.Content = "Request TOP Change";
+            TopChangeButton.Content = "IP Request/TOP Change";
             TopChangeButton.ToolTip = "Open an existing ticket for this site first.";
             return;
         }
@@ -188,7 +188,7 @@ public partial class SiteDashboardWorkspaceView
         if (request is null)
         {
             TopChangeButton.Content =
-                "Request TOP Change";
+                "IP Request/TOP Change";
 
             TopChangeButton.ToolTip =
                 "Request a new TOP and sector.";
