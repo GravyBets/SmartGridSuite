@@ -372,8 +372,8 @@ namespace SmartGridSuite.Api.Services.SiteDashboard
                                 SiteId =
                                     NormalizeSiteId(row.SiteId),
 
-                                Latitude = row.Latitude,
-                                Longitude = row.Longitude,
+                                Latitude = ValidateCacheCoordinate(row.Latitude, 90m, "latitude", "site", row.SiteId),
+                                Longitude = ValidateCacheCoordinate(row.Longitude, 180m, "longitude", "site", row.SiteId),
 
                                 LastSyncedAt = syncedAtUtc,
                                 SyncRunId = syncRunId,
@@ -777,8 +777,8 @@ namespace SmartGridSuite.Api.Services.SiteDashboard
                             Note =
                                 NullIfBlank(row.Note),
 
-                            Latitude = row.Latitude,
-                            Longitude = row.Longitude,
+                            Latitude = ValidateCacheCoordinate(row.Latitude, 90m, "latitude", "tower", row.TopName ?? row.TopNameId.ToString()),
+                            Longitude = ValidateCacheCoordinate(row.Longitude, 180m, "longitude", "tower", row.TopName ?? row.TopNameId.ToString()),
 
                             StreetNumber =
                                 NullIfBlank(row.StreetNo),
@@ -1058,6 +1058,20 @@ namespace SmartGridSuite.Api.Services.SiteDashboard
                         }));
 
             return rows;
+        }
+
+        // Keep the rest of a site/tower record when the source contains an
+        // impossible geographic coordinate. Never guess, clamp or alter the Parent DB.
+        private decimal? ValidateCacheCoordinate(decimal? value, decimal limit,
+            string coordinate, string recordType, string? identifier)
+        {
+            if (!value.HasValue || (value.Value >= -limit && value.Value <= limit))
+                return value;
+
+            _logger.LogWarning(
+                "Parent DB cache refresh omitted invalid {Coordinate} {CoordinateValue} for {RecordType} {RecordId}; expected range {Minimum} to {Maximum}.",
+                coordinate, value.Value, recordType, identifier, -limit, limit);
+            return null;
         }
 
         private static bool HasAddress(
