@@ -15,6 +15,7 @@ namespace SmartGridSuite.Client.Views.Dispatcher.Panes.SiteDashboard
         private bool _supplementalLoading;
         private bool _supplementalMutating;
         private readonly HashSet<Guid> _confirmedStandaloneInstalls = new();
+        private readonly HashSet<long> _confirmedRemovedDevices = new();
         private List<SupplementalSiteEquipmentDto> _supplementalDevices = new();
 
         public void ConfigureSupplementalEquipment(ApiClient api, Func<string> actor)
@@ -136,7 +137,8 @@ namespace SmartGridSuite.Client.Views.Dispatcher.Panes.SiteDashboard
 
         private void AddPendingInstallationRow(Guid requestId,
             IReadOnlyCollection<SupplementalEquipmentTypeDto> types, long? selectedTypeId = null,
-            string serial = "", bool focus = true, bool standaloneUnconfirmed = false)
+            string serial = "", bool focus = true, bool standaloneUnconfirmed = false,
+            string foundSerial = "")
         {
             if (!CanAddReplacementEntry()) return;
             var card = new Border
@@ -163,6 +165,8 @@ namespace SmartGridSuite.Client.Views.Dispatcher.Panes.SiteDashboard
             root.Children.Add(header);
             var fields = new Grid();
             fields.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) });
+            fields.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(4) });
+            fields.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1.5, GridUnitType.Star) });
             fields.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(4) });
             fields.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1.5, GridUnitType.Star) });
             var typeField = new StackPanel { MinWidth = 0 };
@@ -193,11 +197,17 @@ namespace SmartGridSuite.Client.Views.Dispatcher.Panes.SiteDashboard
             else picker.SelectedIndex = -1;
             typeField.Children.Add(picker);
             fields.Children.Add(typeField);
-            var serialField = (StackPanel)CreateReplacementField("New Serial Number", serial,
-                false, "ReplacementNewSerial", "New Serial Number");
+            var foundField = (StackPanel)CreateReplacementField("Found Serial #", foundSerial,
+                false, "ReplacementOldSerial", "Found Serial #");
+            var foundBox = (TextBox)foundField.Children[1];
+            foundBox.MaxLength = 255;
+            Grid.SetColumn(foundField, 2);
+            fields.Children.Add(foundField);
+            var serialField = (StackPanel)CreateReplacementField("Left Serial #", serial,
+                false, "ReplacementNewSerial", "Left Serial #");
             var serialBox = (TextBox)serialField.Children[1];
             serialBox.MaxLength = 255;
-            Grid.SetColumn(serialField, 2);
+            Grid.SetColumn(serialField, 4);
             fields.Children.Add(serialField);
             root.Children.Add(fields);
             var save = new Button
@@ -213,13 +223,14 @@ namespace SmartGridSuite.Client.Views.Dispatcher.Panes.SiteDashboard
             var tag = new ReplacementEntryRowTag
             {
                 InstallationRequestId = requestId, InstallationTypePicker = picker,
-                InstallationSerialBox = serialBox, StandaloneUnconfirmed = standaloneUnconfirmed
+                InstallationSerialBox = serialBox, InstallationFoundSerialBox = foundBox, StandaloneUnconfirmed = standaloneUnconfirmed
             };
             card.Tag = tag;
             void SetLocked(bool locked)
             {
                 picker.IsEnabled = !locked;
                 serialBox.IsReadOnly = locked;
+                foundBox.IsReadOnly = locked;
                 remove.IsEnabled = !locked;
                 save.Content = tag.StandaloneUnconfirmed ? "Retry Save w/o Submitting" : "Save w/o Submitting";
             }
@@ -235,16 +246,19 @@ namespace SmartGridSuite.Client.Views.Dispatcher.Panes.SiteDashboard
                     !ReplacementEntriesPanel.Children.Contains(card)) return;
                 if (picker.SelectedItem is not SupplementalEquipmentTypeDto type ||
                     (!type.IsActive && !tag.StandaloneUnconfirmed) ||
-                    string.IsNullOrWhiteSpace(serialBox.Text))
+                    (string.IsNullOrWhiteSpace(serialBox.Text) && string.IsNullOrWhiteSpace(foundBox.Text)))
                 {
-                    MessageBox.Show("Select a device type and enter its serial number.",
+                    MessageBox.Show("Select a device type and enter a Found or Left serial number.",
                         "New Device Required", MessageBoxButton.OK, MessageBoxImage.Information);
                     return;
                 }
+                var found = foundBox.Text.Trim();
+                var left = serialBox.Text.Trim();
+                var installedSerial = left.Length > 0 ? left : found;
                 var actor = _supplementalActor?.Invoke()?.Trim() ?? "";
                 if (actor.Length == 0) { SetSupplementalStatus("Technician identity is required."); return; }
                 if (MessageBox.Show(
-                    $"Save {type.DisplayName} ({serialBox.Text.Trim()}) directly to this site's serialized devices?\n\n" +
+                     $"Save {type.DisplayName} ({installedSerial}) directly to this site's serialized devices?\n\n" +
                     "This will update the equipment inventory immediately. It will NOT appear in the write-up or create a Site History write-up. The device addition will still be recorded in equipment audit history.\n\n" +
                     "Use this only to record equipment already installed or when no write-up is needed. Continue?",
                     "Save Without Submitting", MessageBoxButton.YesNo, MessageBoxImage.Warning,
@@ -262,7 +276,7 @@ namespace SmartGridSuite.Client.Views.Dispatcher.Panes.SiteDashboard
                         new AddSupplementalSiteEquipmentRequest
                         {
                             ClientRequestId = requestId, DeviceTypeId = type.Id,
-                            SerialNumber = serialBox.Text.Trim(), UpdatedBy = actor
+                            SerialNumber = installedSerial, FoundSerial = found, UpdatedBy = actor
                         });
                     if (saved == null) throw new InvalidOperationException("The server returned no saved device.");
                     tag.StandaloneUnconfirmed = false;
@@ -309,13 +323,12 @@ namespace SmartGridSuite.Client.Views.Dispatcher.Panes.SiteDashboard
                 return;
             var site = _supplementalSite;
             var generation = _supplementalGeneration;
-            if (_activeReplacementEntryKeys.Contains(SupplementalReplacementKey(device.Id)))
-            {
-                SetSupplementalStatus("Remove the pending replacement entry before deleting this device.");
-                return;
-            }
-
-            if (MessageBox.Show($"Remove {device.DeviceName} ({device.SerialNumber}) from this site?\n\nHistory will be retained.",
+            var pendingSwap = ReplacementEntriesPanel.Children.OfType<Border>().Any(x =>
+                x.Tag is ReplacementEntryRowTag t && t.SupplementalDeviceId == device.Id && !t.BadFromStock);
+            var warning = pendingSwap
+                ? "\n\nThe pending Swap entry for this device will also be removed. Bad From Stock entries will be retained."
+                : "";
+            if (MessageBox.Show($"Remove {device.DeviceName} ({device.SerialNumber}) from this site?\n\nHistory will be retained.{warning}",
                 "Remove Serialized Device", MessageBoxButton.YesNo, MessageBoxImage.Warning) != MessageBoxResult.Yes)
                 return;
             var actor = _supplementalActor?.Invoke()?.Trim() ?? "";
@@ -331,8 +344,13 @@ namespace SmartGridSuite.Client.Views.Dispatcher.Panes.SiteDashboard
             {
                 await _supplementalApi!.RemoveSupplementalSiteEquipmentAsync(site, device.Id,
                     new RemoveSupplementalSiteEquipmentRequest { ExpectedVersion = device.Version, UpdatedBy = actor });
-                if (generation == _supplementalGeneration)
+                _confirmedRemovedDevices.Add(device.Id);
+                if (string.Equals(site, _supplementalSite, StringComparison.OrdinalIgnoreCase))
                 {
+                    foreach (var row in ReplacementEntriesPanel.Children.OfType<Border>().Where(x =>
+                        x.Tag is ReplacementEntryRowTag t && t.SupplementalDeviceId == device.Id && !t.BadFromStock).ToList())
+                        ReplacementEntriesPanel.Children.Remove(row);
+                    _activeReplacementEntryKeys.Remove(SupplementalReplacementKey(device.Id));
                     _supplementalDevices.RemoveAll(x => x.Id == device.Id);
                     SetSupplementalStatus("");
                 }

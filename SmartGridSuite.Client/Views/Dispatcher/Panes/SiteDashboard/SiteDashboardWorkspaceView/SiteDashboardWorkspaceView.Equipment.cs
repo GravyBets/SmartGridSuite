@@ -45,6 +45,7 @@ namespace SmartGridSuite.Client.Views.Dispatcher.Panes.SiteDashboard
             public bool StandaloneUnconfirmed { get; set; }
             public ComboBox? InstallationTypePicker { get; set; }
             public TextBox? InstallationSerialBox { get; set; }
+            public TextBox? InstallationFoundSerialBox { get; set; }
             public bool BadFromStock { get; set; }
             public bool StockFromSwap { get; set; }
             public long? SupplementalDeviceId { get; set; }
@@ -1250,6 +1251,12 @@ namespace SmartGridSuite.Client.Views.Dispatcher.Panes.SiteDashboard
             if (ReplacementEntriesPanel is null)
                 return true;
 
+            if (_supplementalMutating)
+            {
+                MessageBox.Show("Finish the pending device save or removal before submitting.", "Equipment Update Pending", MessageBoxButton.OK, MessageBoxImage.Information);
+                return false;
+            }
+
             var rowNumber = 0;
 
             foreach (var rowBorder in
@@ -1267,11 +1274,12 @@ namespace SmartGridSuite.Client.Views.Dispatcher.Panes.SiteDashboard
                         MessageBox.Show("Confirm the standalone device save before submitting this write-up.", "Device Save Pending", MessageBoxButton.OK, MessageBoxImage.Information);
                         return false;
                     }
+                    var found = rowTag.InstallationFoundSerialBox?.Text?.Trim() ?? "";
+                    var left = rowTag.InstallationSerialBox?.Text?.Trim() ?? "";
                     if (rowTag.InstallationTypePicker?.SelectedItem is not SupplementalEquipmentTypeDto type || !type.IsActive ||
-                        string.IsNullOrWhiteSpace(rowTag.InstallationSerialBox?.Text) ||
-                        rowTag.InstallationSerialBox.Text.Trim().Length > 255)
+                        (found.Length == 0 && left.Length == 0) || found.Length > 255 || left.Length > 255)
                     {
-                        MessageBox.Show("Select an active device type and enter the new serial number before submitting the write-up.",
+                        MessageBox.Show("Select an active device type and enter at least one Found or Left serial number before submitting the write-up.",
                             "New Serialized Device Required", MessageBoxButton.OK, MessageBoxImage.Information);
                         return false;
                     }

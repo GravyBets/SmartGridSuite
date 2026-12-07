@@ -65,7 +65,7 @@ namespace SmartGridSuite.Client.Views.Dispatcher.Panes.SiteDashboard
                 if (entry.InstallationRequestId is Guid installId)
                 {
                     if (!_confirmedStandaloneInstalls.Contains(installId))
-                        AddPendingInstallationRow(installId, entry.InstallationTypes, entry.InstallationTypeId, entry.NewSerial, focus: false, standaloneUnconfirmed: entry.StandaloneUnconfirmed);
+                        AddPendingInstallationRow(installId, entry.InstallationTypes, entry.InstallationTypeId, entry.NewSerial, focus: false, standaloneUnconfirmed: entry.StandaloneUnconfirmed, foundSerial: entry.OldSerial);
                     continue;
                 }
                 if (!entry.BadFromStock && string.IsNullOrWhiteSpace(entry.Item) &&
@@ -74,6 +74,9 @@ namespace SmartGridSuite.Client.Views.Dispatcher.Panes.SiteDashboard
                 {
                     continue;
                 }
+
+                if (!entry.BadFromStock && entry.SupplementalDeviceId is long deviceId && _confirmedRemovedDevices.Contains(deviceId))
+                    continue;
 
                 var replacementKey = entry.ReplacementKey;
 

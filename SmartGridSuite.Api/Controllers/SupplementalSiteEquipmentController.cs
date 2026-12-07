@@ -135,9 +135,10 @@ namespace SmartGridSuite.Api.Controllers
         {
             var site = NormalizeSite(siteId);
             var serial = (request.SerialNumber ?? "").Trim();
+            var found = (request.FoundSerial ?? "").Trim();
             var actor = (request.UpdatedBy ?? "").Trim();
             if (site == null || request.DeviceTypeId <= 0 || request.ClientRequestId == Guid.Empty ||
-                serial.Length == 0 || serial.Length > 255 || actor.Length == 0 || actor.Length > 100)
+                serial.Length == 0 || serial.Length > 255 || found.Length > 255 || actor.Length == 0 || actor.Length > 100)
                 return BadRequest("Site, device type, request ID, serial number and technician are required.");
 
             var key = request.ClientRequestId.ToString("D");
@@ -165,6 +166,7 @@ namespace SmartGridSuite.Api.Controllers
             _db.SupplementalEquipmentHistory.Add(new SupplementalEquipmentHistoryEntity
             {
                 Device = device, EventType = "Added", DeviceNameSnapshot = type.DisplayName,
+                OldSerialNumber = found.Length == 0 ? null : found,
                 NewSerialNumber = serial, ChangedAtUtc = now, ChangedBy = actor
             });
 

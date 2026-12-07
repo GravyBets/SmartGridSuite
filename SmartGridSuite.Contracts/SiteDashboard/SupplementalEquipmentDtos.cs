@@ -30,6 +30,7 @@ namespace SmartGridSuite.Contracts.SiteDashboard
         public System.Guid ClientRequestId { get; set; }
         public long DeviceTypeId { get; set; }
         public string SerialNumber { get; set; } = "";
+        public string FoundSerial { get; set; } = "";
         public string UpdatedBy { get; set; } = "";
     }
 

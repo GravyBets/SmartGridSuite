@@ -27,7 +27,8 @@ namespace SmartGridSuite.Client.Models.Dispatcher
 
                 rows.Add(new DispatchEquipmentChangeLine
                 {
-                    DisplayText = cleaned,
+                    DisplayText = match.Success && cleaned.StartsWith("Installed ", StringComparison.OrdinalIgnoreCase)
+                        ? "Left " + cleaned.Substring("Installed ".Length) : cleaned,
                     SerialNumber = serial
                 });
             }

@@ -52,6 +52,7 @@ namespace SmartGridSuite.Contracts.Tickets
         public System.Guid ClientRequestId { get; set; }
         public long DeviceTypeId { get; set; }
         public string SerialNumber { get; set; } = "";
+        public string FoundSerial { get; set; } = "";
     }
 
     public sealed class SupplementalEquipmentSwapRequest

@@ -136,7 +136,8 @@ namespace SmartGridSuite.Client.Views.Dispatcher.Panes
                 {
                     ClientRequestId = x.InstallationRequestId!.Value,
                     DeviceTypeId = x.InstallationTypeId ?? 0,
-                    SerialNumber = x.NewSerial
+                    SerialNumber = string.IsNullOrWhiteSpace(x.NewSerial) ? x.OldSerial : x.NewSerial,
+                    FoundSerial = x.OldSerial
                 }).ToList();
             var supplementalEquipmentSwaps = replacementEntries
                 .Where(x => x.SupplementalDeviceId.HasValue && !x.BadFromStock)

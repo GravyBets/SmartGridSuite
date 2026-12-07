@@ -5895,7 +5895,7 @@ namespace SmartGridSuite.Api.Controllers
             var supplementalInstalls = req.SupplementalEquipmentInstallations ?? new List<SupplementalEquipmentInstallationRequest>();
             if (supplementalInstalls.Count > 15 ||
                 supplementalInstalls.Any(x => x == null || x.ClientRequestId == Guid.Empty || x.DeviceTypeId <= 0 ||
-                    string.IsNullOrWhiteSpace(x.SerialNumber) || x.SerialNumber.Trim().Length > 255) ||
+                    string.IsNullOrWhiteSpace(x.SerialNumber) || x.SerialNumber.Trim().Length > 255 || (x.FoundSerial?.Trim().Length ?? 0) > 255) ||
                 supplementalInstalls.Select(x => x.ClientRequestId).Distinct().Count() != supplementalInstalls.Count ||
                 (supplementalInstalls.Count > 0 && req.Site.Trim().Length > 50))
                 return BadRequest("New serialized devices require an active type, serial number and unique installation request.");
@@ -6246,6 +6246,7 @@ namespace SmartGridSuite.Api.Controllers
                     _db.SupplementalEquipmentHistory.Add(new SupplementalEquipmentHistoryEntity
                     {
                         Device = device, EventType = "Added", DeviceNameSnapshot = type.DisplayName,
+                        OldSerialNumber = string.IsNullOrWhiteSpace(install.FoundSerial) ? null : install.FoundSerial.Trim(),
                         NewSerialNumber = device.SerialNumber, TicketId = entity.Id, WriteUpId = writeUpSubmissionId,
                         ChangedAtUtc = nowUtc, ChangedBy = actor
                     });

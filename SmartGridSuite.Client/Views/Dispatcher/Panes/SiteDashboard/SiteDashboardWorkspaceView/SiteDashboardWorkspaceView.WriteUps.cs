@@ -423,9 +423,6 @@ namespace SmartGridSuite.Client.Views.Dispatcher.Panes.SiteDashboard
             var newSerial =
                 entry.NewSerial.Trim();
 
-            if (entry.IsInstallation)
-                return $"Installed {item} SN: {newSerial}";
-
             if (entry.BadFromStock)
             {
                 return
@@ -469,6 +466,7 @@ namespace SmartGridSuite.Client.Views.Dispatcher.Panes.SiteDashboard
                 {
                     IsInstallation = true,
                     Item = (rowTag.InstallationTypePicker?.SelectedItem as SmartGridSuite.Contracts.SiteDashboard.SupplementalEquipmentTypeDto)?.DisplayName ?? "",
+                    OldSerial = rowTag.InstallationFoundSerialBox?.Text?.Trim() ?? "",
                     NewSerial = rowTag.InstallationSerialBox?.Text?.Trim() ?? ""
                 };
 
