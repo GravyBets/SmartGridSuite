@@ -10,6 +10,9 @@
             string narrativeText)
         {
             DateText = dateText;
+            HistoryDate = DateTime.TryParseExact(dateText, "MM-dd-yyyy",
+                System.Globalization.CultureInfo.InvariantCulture,
+                System.Globalization.DateTimeStyles.None, out var date) ? date : null;
             Tech1Text = tech1Text;
             Tech2Text = tech2Text;
             IssueText = issueText;
@@ -17,6 +20,9 @@
         }
 
         public string DateText { get; }
+
+        // Sort by the chronological value, not the month-first display text.
+        public DateTime? HistoryDate { get; init; }
 
         public string Tech1Text { get; }
 

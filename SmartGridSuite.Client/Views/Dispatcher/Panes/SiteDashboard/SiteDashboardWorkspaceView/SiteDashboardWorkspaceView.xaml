@@ -1697,6 +1697,7 @@
                             <DataGrid.Columns>
                                 <DataGridTextColumn Header="Date"
                                     Width="110"
+                                    SortMemberPath="HistoryDate"
                                     Binding="{Binding DateText}"
                                     ElementStyle="{StaticResource HistoryGridTextStyle}" />
 

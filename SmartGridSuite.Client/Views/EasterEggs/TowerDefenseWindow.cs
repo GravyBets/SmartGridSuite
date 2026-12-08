@@ -1382,6 +1382,13 @@ namespace SmartGridSuite.Client.Views.EasterEggs
             if (!_started || _paused || _gameOver || _resumeDecisionPending)
                 return;
 
+            // A restored run with zero integrity is already defeated.
+            if (_health <= 0)
+            {
+                EndGame();
+                return;
+            }
+
             double now = _clock.Elapsed.TotalSeconds;
             double frameDt = Math.Clamp(now - _lastTickTime, 0, 0.1);
             double dt = frameDt * _progression.GameSpeedMultiplier;
@@ -1464,7 +1471,10 @@ namespace SmartGridSuite.Client.Views.EasterEggs
             {
                 _warningRemaining -= dt;
                 if (_warningRemaining <= 0)
+                {
                     LightningStrike();
+                    if (_gameOver) return;
+                }
             }
             else if (_lightningToSpawn > 0)
             {
@@ -1655,19 +1665,20 @@ namespace SmartGridSuite.Client.Views.EasterEggs
                     (1.05 + 0.10 * _wave) * reduction * dt);
             }
 
+            // Resolve lethal damage before any passive maintenance. A tower
+            // reduced to zero integrity cannot be revived by same-frame regen.
+            if (_health <= 0)
+            {
+                EndGame();
+                return;
+            }
+
             // Workshop-funded passive maintenance is available every wave.
             _health = Math.Min(MaxTowerHealth,
                 _health + TowerRegenPerSecond * dt);
             if (_fenceLevel > 0)
                 _fenceHealth = Math.Min(FenceMaxHealth,
                     _fenceHealth + FenceRegenPerSecond * dt);
-
-            if (_health <= 0)
-            {
-                _health = 0;
-                EndGame();
-                return;
-            }
 
             ResolveDefeatedThreats();
 
@@ -2187,6 +2198,9 @@ namespace SmartGridSuite.Client.Views.EasterEggs
 
         private void EndGame()
         {
+            if (_gameOver) return;
+            _health = 0;
+            _waveActive = false;
             _gameOver = true;
             _autoNextRemaining = -1;
             TowerDefenseSessionStore.Clear();

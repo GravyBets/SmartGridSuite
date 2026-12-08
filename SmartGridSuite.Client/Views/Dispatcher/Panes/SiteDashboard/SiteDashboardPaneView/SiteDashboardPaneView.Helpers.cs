@@ -59,6 +59,7 @@ namespace SmartGridSuite.Client.Views.Dispatcher.Panes
                     issue,
                     narrative)
                 {
+                    HistoryDate = DateTime.TryParse(rawDateText, out var historyDate) ? historyDate : null,
                     SiteHistoryId = GetOptionalLong(item, "HistoryId", "SiteHistoryId", "historyId", "siteHistoryId", "history_id"),
                     SubmissionId = GetOptionalLong(item, "SubmissionId", "WriteUpSubmissionId", "TicketWriteUpSubmissionId", "submissionId", "writeUpSubmissionId"),
                     SourceType = sourceType,
