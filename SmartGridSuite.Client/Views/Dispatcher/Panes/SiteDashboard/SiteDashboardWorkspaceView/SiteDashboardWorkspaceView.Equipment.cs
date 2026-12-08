@@ -368,7 +368,23 @@ namespace SmartGridSuite.Client.Views.Dispatcher.Panes.SiteDashboard
                     {
                         var removeButton = CreateEquipmentTrashButton("Remove technician-added device; retain history");
                         removeButton.Tag = supplementalDevice;
-                        removeButton.IsEnabled = CanModifySupplemental && !_supplementalMutating && !_supplementalLoading;
+                        void UpdateRemoveButtonState()
+                        {
+                            var swapPending = _activeReplacementEntryKeys.Contains(replacementKey);
+                            removeButton.IsEnabled = !swapPending && CanModifySupplemental &&
+                                !_supplementalMutating && !_supplementalLoading;
+                            removeButton.Opacity = removeButton.IsEnabled ? 1.0 : 0.4;
+                            removeButton.Cursor = removeButton.IsEnabled ? Cursors.Hand : Cursors.Arrow;
+                            removeButton.ToolTip = swapPending
+                                ? "Remove the pending Swap entry before deleting this device."
+                                : "Remove technician-added device; retain history";
+                        }
+
+                        ToolTipService.SetShowOnDisabled(removeButton, true);
+                        UpdateRemoveButtonState();
+                        // The existing Swap handler runs first and records the active key.
+                        // Update only this device's trash button without rebuilding the list.
+                        swapButton.Click += (_, _) => UpdateRemoveButtonState();
                         removeButton.VerticalAlignment = VerticalAlignment.Center;
                         removeButton.Click += RemoveSupplementalDevice_Click;
                         footerActions.Children.Add(removeButton);

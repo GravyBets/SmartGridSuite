@@ -325,10 +325,10 @@ namespace SmartGridSuite.Client.Views.Dispatcher.Panes.SiteDashboard
             var generation = _supplementalGeneration;
             var pendingSwap = ReplacementEntriesPanel.Children.OfType<Border>().Any(x =>
                 x.Tag is ReplacementEntryRowTag t && t.SupplementalDeviceId == device.Id && (!t.BadFromStock || t.StockFromSwap));
-            var warning = pendingSwap
-                ? "\n\nThe pending Swap entry and its associated Bad From Stock entries will also be removed."
-                : "";
-            if (MessageBox.Show($"Remove {device.DeviceName} ({device.SerialNumber}) from this site?\n\nHistory will be retained.{warning}",
+            if (pendingSwap || _activeReplacementEntryKeys.Contains(SupplementalReplacementKey(device.Id)))
+                return;
+
+            if (MessageBox.Show($"Remove {device.DeviceName} ({device.SerialNumber}) from this site?\n\nHistory will be retained.",
                 "Remove Serialized Device", MessageBoxButton.YesNo, MessageBoxImage.Warning) != MessageBoxResult.Yes)
                 return;
             var actor = _supplementalActor?.Invoke()?.Trim() ?? "";
