@@ -123,6 +123,7 @@ namespace SmartGridSuite.Client.Views.Dispatcher.Panes.SiteDashboard
         public List<SmartGridSuite.Contracts.SiteDashboard.SupplementalEquipmentTypeDto> InstallationTypes { get; set; } = new();
         public bool BadFromStock { get; set; }
         public bool StockFromSwap { get; set; }
+        public string? ParentReplacementKey { get; set; }
         public long? SupplementalDeviceId { get; set; }
         public int SupplementalDeviceVersion { get; set; }
         public string SlotLabel { get; set; } = "";

@@ -48,6 +48,7 @@ namespace SmartGridSuite.Client.Views.Dispatcher.Panes.SiteDashboard
             public TextBox? InstallationFoundSerialBox { get; set; }
             public bool BadFromStock { get; set; }
             public bool StockFromSwap { get; set; }
+            public string? ParentReplacementKey { get; set; }
             public long? SupplementalDeviceId { get; set; }
             public int SupplementalDeviceVersion { get; set; }
             public string Label { get; set; } = string.Empty;
@@ -507,7 +508,8 @@ namespace SmartGridSuite.Client.Views.Dispatcher.Panes.SiteDashboard
         private void AddReplacementEntryRow(string? label = null, string? oldSerial = null, bool allowCustomLabel = true, bool usesCommunicationDeviceTypePicker = false,
             string? replacementKey = null, bool badFromStock = false,
             bool stockFromSwap = false, string? initialNewSerial = null,
-            long? supplementalDeviceId = null, int supplementalDeviceVersion = 0)
+            long? supplementalDeviceId = null, int supplementalDeviceVersion = 0,
+            string? parentReplacementKey = null)
         {
             if (ReplacementEntriesPanel is null)
                 return;
@@ -532,6 +534,7 @@ namespace SmartGridSuite.Client.Views.Dispatcher.Panes.SiteDashboard
             {
                 Label = cleanLabel,
                 StockFromSwap = stockFromSwap,
+                ParentReplacementKey = parentReplacementKey,
                 SupplementalDeviceId = supplementalDeviceId,
                 SupplementalDeviceVersion = supplementalDeviceVersion,
                 UsesCommunicationDeviceTypePicker = usesCommunicationDeviceTypePicker,
@@ -568,6 +571,19 @@ namespace SmartGridSuite.Client.Views.Dispatcher.Panes.SiteDashboard
 
             removeButton.Click += (_, _) =>
             {
+                // Cancel the entire pending swap, including its defective-stock rows.
+                // Removing just a stock row leaves the parent swap and siblings intact.
+                if (!string.IsNullOrWhiteSpace(replacementKey))
+                {
+                    foreach (var stockRow in ReplacementEntriesPanel.Children.OfType<Border>()
+                        .Where(row => row.Tag is ReplacementEntryRowTag tag && tag.StockFromSwap &&
+                            string.Equals(tag.ParentReplacementKey, replacementKey, StringComparison.OrdinalIgnoreCase))
+                        .ToList())
+                    {
+                        ReplacementEntriesPanel.Children.Remove(stockRow);
+                    }
+                }
+
                 ReplacementEntriesPanel.Children.Remove(outerBorder);
 
                 if (!string.IsNullOrWhiteSpace(replacementKey))
@@ -784,19 +800,29 @@ namespace SmartGridSuite.Client.Views.Dispatcher.Panes.SiteDashboard
                         return;
 
                     var originalIndex = ReplacementEntriesPanel.Children.IndexOf(outerBorder);
+                    if (originalIndex < 0) return;
                     var originalCount = ReplacementEntriesPanel.Children.Count;
                     AddReplacementEntryRow(label: entry.Item, allowCustomLabel: false,
                         badFromStock: true, stockFromSwap: true, initialNewSerial: serialBox.Text,
                         supplementalDeviceId: rowTag.SupplementalDeviceId,
-                        supplementalDeviceVersion: rowTag.SupplementalDeviceVersion);
+                        supplementalDeviceVersion: rowTag.SupplementalDeviceVersion,
+                        parentReplacementKey: replacementKey);
                     if (ReplacementEntriesPanel.Children.Count != originalCount + 1)
                         return;
 
-                    // The original swap stays keyed to the actual installed device.
-                    // The new stock-only entry is inserted immediately above it.
+                    // Keep the original swap first and its stock entries together,
+                    // in the order they were recorded. Only clear Left after creation.
                     var stockRow = ReplacementEntriesPanel.Children[originalCount];
                     ReplacementEntriesPanel.Children.RemoveAt(originalCount);
-                    ReplacementEntriesPanel.Children.Insert(originalIndex, stockRow);
+                    var insertIndex = originalIndex + 1;
+                    while (insertIndex < ReplacementEntriesPanel.Children.Count &&
+                        ReplacementEntriesPanel.Children[insertIndex] is Border sibling &&
+                        sibling.Tag is ReplacementEntryRowTag siblingTag && siblingTag.StockFromSwap &&
+                        string.Equals(siblingTag.ParentReplacementKey, replacementKey, StringComparison.OrdinalIgnoreCase))
+                    {
+                        insertIndex++;
+                    }
+                    ReplacementEntriesPanel.Children.Insert(insertIndex, stockRow);
                     serialBox.Clear();
                 };
 
@@ -1266,6 +1292,17 @@ namespace SmartGridSuite.Client.Views.Dispatcher.Panes.SiteDashboard
 
                 if (rowBorder.Tag is not ReplacementEntryRowTag rowTag)
                     continue;
+
+                if (rowTag.StockFromSwap &&
+                    (string.IsNullOrWhiteSpace(rowTag.ParentReplacementKey) ||
+                    !ReplacementEntriesPanel.Children.OfType<Border>().Any(row =>
+                        row.Tag is ReplacementEntryRowTag parent && !parent.BadFromStock &&
+                        string.Equals(parent.ReplacementKey, rowTag.ParentReplacementKey, StringComparison.OrdinalIgnoreCase))))
+                {
+                    MessageBox.Show("A Bad From Stock entry no longer has its original Swap card. Remove that entry and record it from the correct Swap before submitting.",
+                        "Equipment Replacement Required", MessageBoxButton.OK, MessageBoxImage.Information);
+                    return false;
+                }
 
                 if (rowTag.InstallationRequestId.HasValue)
                 {

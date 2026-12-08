@@ -39,6 +39,7 @@ namespace SmartGridSuite.Client.Views.Dispatcher.Panes.SiteDashboard
                     StandaloneUnconfirmed = rowTag.StandaloneUnconfirmed,
                     BadFromStock = entry.BadFromStock,
                     StockFromSwap = rowTag.StockFromSwap,
+                    ParentReplacementKey = rowTag.ParentReplacementKey,
                     SupplementalDeviceId = rowTag.SupplementalDeviceId,
                     SupplementalDeviceVersion = rowTag.SupplementalDeviceVersion,
                     SlotLabel = rowTag.Label,
@@ -75,7 +76,7 @@ namespace SmartGridSuite.Client.Views.Dispatcher.Panes.SiteDashboard
                     continue;
                 }
 
-                if (!entry.BadFromStock && entry.SupplementalDeviceId is long deviceId && _confirmedRemovedDevices.Contains(deviceId))
+                if ((!entry.BadFromStock || entry.StockFromSwap) && entry.SupplementalDeviceId is long deviceId && _confirmedRemovedDevices.Contains(deviceId))
                     continue;
 
                 var replacementKey = entry.ReplacementKey;
@@ -103,7 +104,8 @@ namespace SmartGridSuite.Client.Views.Dispatcher.Panes.SiteDashboard
                     stockFromSwap: entry.StockFromSwap,
                     initialNewSerial: entry.NewSerial,
                     supplementalDeviceId: entry.SupplementalDeviceId,
-                    supplementalDeviceVersion: entry.SupplementalDeviceVersion);
+                    supplementalDeviceVersion: entry.SupplementalDeviceVersion,
+                    parentReplacementKey: entry.ParentReplacementKey);
 
                 if (ReplacementEntriesPanel.Children.Count == 0)
                     continue;
