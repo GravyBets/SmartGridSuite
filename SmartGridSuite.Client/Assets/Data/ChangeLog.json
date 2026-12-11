@@ -1,5 +1,22 @@
 [
   {
+    "version": "3.7.0.2",
+    "date": "December 8, 2026",
+    "title": "Equipment Tracking Improvements \u0026 Bug Fixes",
+    "changes": [
+      "Updated the Add Device workflow to include Found and Left Serial numbers for previously untracked devices.",
+      "Techs can now record existing, newly installed or replace previously unrecorded equip using the same Add Device card.",
+      "Automatically saves the correct serial number to the site\u0027s Serialized Devices list.",
+      "Fixed an issue when deleting a serialized device with a pending Swap entry.",
+      "Disabled the trashcan button if the Swap button has been pressed.",
+      "Updated equip write-up terminalogy from \"Installed\" to \"Left\" to please the Dispatchers.",
+      "Fixed an issue where invalid GPS coordinates from the Parent DB prevented the entire cache snapshot from updating.",
+      "Fixed Site Histoy date sorting to properly account for month, day \u0026 year, not just month.",
+      "Fixed infinite health on Towers."
+    ]
+  },
+
+  {
     "version": "3.7.0.1",
     "date": "December 3, 2026",
     "title": "Equipment Tracking, Search \u0026 Quality of Life Updates",
